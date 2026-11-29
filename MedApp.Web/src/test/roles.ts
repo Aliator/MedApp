@@ -14,12 +14,12 @@ export const ROLE_PERMISSIONS = {
     'BookAppointments', 'AttachFiles',
   ],
   Clinician: [
-    'UseApp', 'ViewPatients', 'EditPatients', 'RegisterReferrals', 'TriageReferrals', 'CreatePathways', 'WorkPathways',
+    'UseApp', 'ArrangeMeetings', 'ViewPatients', 'EditPatients', 'RegisterReferrals', 'TriageReferrals', 'CreatePathways', 'WorkPathways',
     'UnlockStages', 'FinishWithoutVisit', 'RecordMdtOutcomes', 'RecordConsent', 'BookAppointments', 'AttachFiles', 'RecordSpecimens', 'SignOffResults', 'WriteLetters', 'ApproveLetters',
     'SendLetters',
   ],
   'Senior clinician': [
-    'UseApp', 'ViewPatients', 'EditPatients', 'RegisterReferrals', 'TriageReferrals', 'CreatePathways', 'WorkPathways',
+    'UseApp', 'ArrangeMeetings', 'ViewPatients', 'EditPatients', 'RegisterReferrals', 'TriageReferrals', 'CreatePathways', 'WorkPathways',
     'UnlockStages', 'FinishWithoutVisit', 'RecordMdtOutcomes', 'RecordConsent', 'BookAppointments', 'AttachFiles', 'RecordSpecimens', 'SignOffResults', 'WriteLetters', 'ApproveLetters',
     'SendLetters',
   ],
@@ -31,8 +31,8 @@ export const ROLE_PERMISSIONS = {
     'UseApp', 'ViewPatients', 'EditPatients', 'DeletePatients', 'RegisterReferrals', 'BookAppointments', 'ManageAnyCalendar',
     'ManageClinics', 'AttachFiles', 'SendLetters',
   ],
-  Lab: ['UseApp', 'ViewPatients', 'WorkPathways', 'AttachFiles', 'RecordSpecimens', 'ProcessSpecimens'],
-  Pathologist: ['UseApp', 'ViewPatients', 'WorkPathways', 'AttachFiles', 'RecordSpecimens', 'ProcessSpecimens', 'AuthoriseLabReports'],
+  Lab: ['UseApp', 'ArrangeMeetings', 'ViewPatients', 'WorkPathways', 'AttachFiles', 'RecordSpecimens', 'ProcessSpecimens'],
+  Pathologist: ['UseApp', 'ArrangeMeetings', 'ViewPatients', 'WorkPathways', 'AttachFiles', 'RecordSpecimens', 'ProcessSpecimens', 'AuthoriseLabReports'],
   Manager: ['UseApp', 'ViewPatients', 'AssignPathways', 'ArrangeMeetings', 'ManageClinics', 'ViewInsights', 'ManageMonitoring'],
 } satisfies Record<string, Permission[]>;
 

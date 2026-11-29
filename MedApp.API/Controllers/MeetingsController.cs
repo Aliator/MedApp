@@ -14,8 +14,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace MedApp.API.Controllers;
 
 /// <summary>
-/// Meetings: time an admin arranges for several members of staff, busy on each attendee's calendar. Admins add, change
-/// and cancel them; every member of staff can see them. Each must sit inside one working day, not on a past day (409),
+/// Meetings: time someone arranges for several members of staff, busy on each attendee's calendar. Holders of
+/// ArrangeMeetings (admins, and the clinical, lab and manager starting roles) add, change and cancel them; every member
+/// of staff can see them. Each must sit inside one working day, not on a past day (409),
 /// and clash with nothing on any attendee's calendar (409, naming who and what).
 /// </summary>
 [ApiController]

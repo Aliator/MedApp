@@ -147,17 +147,16 @@ public sealed class MeetingTests : IntegrationTest
     }
 
     [Test]
-    public async Task UpdateMeeting_FromACopyOlderThanAnotherAdminsChange_Returns409AndKeepsTheirs()
+    public async Task UpdateMeeting_FromACopyOlderThanTheOrganisersOtherChange_Returns409AndKeepsIt()
     {
         var meeting = await CreateMeetingAsync(UkAt(_day, 9), UkAt(_day, 10), _staff.UserId);
-        var secondAdmin = await CreateStaffAsync(AdminRole, UserRole);
 
-        // Another admin adds _other.
-        await (await secondAdmin.Client.PutAsJsonAsync($"/api/calendar/meetings/{meeting.Id}",
+        // The organiser, in one tab, adds _other.
+        await (await _admin.PutAsJsonAsync($"/api/calendar/meetings/{meeting.Id}",
                 Change(meeting, UkAt(_day, 9), UkAt(_day, 10), _staff.UserId, _other.UserId)))
             .ShouldHaveStatusAsync(HttpStatusCode.OK);
 
-        // This admin, still looking at the copy from before, drags it half an hour on, with the attendees it showed.
+        // In another tab, still showing the copy from before, they drag it half an hour on, with the attendees it showed.
         var stale = await _admin.PutAsJsonAsync($"/api/calendar/meetings/{meeting.Id}",
             Change(meeting, UkAt(_day, 9, 30), UkAt(_day, 10, 30), _staff.UserId));
 
@@ -172,6 +171,26 @@ public sealed class MeetingTests : IntegrationTest
             .ShouldHaveStatusAsync(HttpStatusCode.OK);
         await (await _admin.PutAsJsonAsync($"/api/calendar/meetings/{meeting.Id}", Meeting(UkAt(_day, 11), UkAt(_day, 12), _staff.UserId)))
             .ShouldHaveStatusAsync(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task UpdateAndCancelMeeting_AnotherAdmin_Returns403AndLeavesIt()
+    {
+        var meeting = await CreateMeetingAsync(UkAt(_day, 9), UkAt(_day, 10), _staff.UserId);
+        var secondAdmin = await CreateStaffAsync(AdminRole, UserRole);
+
+        // Only the organiser changes or cancels a meeting, as in the light demo.
+        (await (await secondAdmin.Client.PutAsJsonAsync($"/api/calendar/meetings/{meeting.Id}",
+                Change(meeting, UkAt(_day, 11), UkAt(_day, 12), _staff.UserId)))
+            .ReadAsAsync<ProblemDetails>(HttpStatusCode.Forbidden)).Title.Should().Be(MeetingLimits.OnlyOrganiserChanges);
+        (await (await secondAdmin.Client.DeleteAsync($"/api/calendar/meetings/{meeting.Id}"))
+            .ReadAsAsync<ProblemDetails>(HttpStatusCode.Forbidden)).Title.Should().Be(MeetingLimits.OnlyOrganiserCancels);
+
+        var kept = await (await _admin.GetAsync($"/api/calendar/meetings/{meeting.Id}")).ReadAsAsync<MeetingResponse>();
+        kept.StartUtc.Should().Be(UkAt(_day, 9));
+        kept.CanEdit.Should().BeTrue();
+        (await (await secondAdmin.Client.GetAsync($"/api/calendar/meetings/{meeting.Id}")).ReadAsAsync<MeetingResponse>())
+            .CanEdit.Should().BeFalse();
     }
 
     [Test]

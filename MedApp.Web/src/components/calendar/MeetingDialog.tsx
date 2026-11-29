@@ -60,9 +60,9 @@ import {AnchoredMultiSelector, AnchoredSelector} from '../forms/AnchoredSelector
 export interface MeetingDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  /** An existing meeting: its details for everyone; admins (its `canEdit`) can change or cancel it. */
+  /** An existing meeting: its details for everyone; its organiser (its `canEdit`) can change or cancel it. */
   meeting?: Meeting | null;
-  /** A new meeting (admins): who and when to start with, e.g. from the team view's "Everyone free" column. */
+  /** A new meeting (anyone with `ArrangeMeetings`): who and when to start with, e.g. from the team view's "Everyone free" column. */
   initial?: {attendeeUserIds?: string[]; startUtc?: string; endUtc?: string};
   /** After a save or a cancel: the saved meeting, or null once cancelled. */
   onSaved?: (meeting: Meeting | null) => void;
@@ -71,7 +71,7 @@ export interface MeetingDialogProps {
 /**
  * A meeting (team calendar plan, sections 2 and 4): its details for everyone (title, when, organiser, attendees with
  * their replies and a summary of them, notes); for an attendee, Accept and Decline (pressed as they last replied:
- * decision 71); and for admins, Change and Cancel Meeting; or, without a `meeting`, New Meeting (admins).
+ * decision 71); and for its organiser, Change and Cancel Meeting; or, without a `meeting`, New Meeting (`ArrangeMeetings`).
  *
  * The form asks for a title, who (a multi-select of staff, with Everyone and Clear; the organiser goes too unless
  * they untick "I'm going too"), a length and notes (about staff, never patients). It suggests times in the next two
