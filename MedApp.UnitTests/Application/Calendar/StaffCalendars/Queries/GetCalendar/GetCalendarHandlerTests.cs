@@ -81,9 +81,9 @@ public sealed class GetCalendarHandlerTests : StaffCalendarHandlerTestBase
     }
 
     /// <summary>The calendar also has a meeting the admin arranged for its owner and the other member of staff.</summary>
-    private Meeting GivenAMeeting()
+    private Meeting GivenAMeeting(Guid? organiserUserId = null)
     {
-        var meeting = MeetingsTestConstants.NewMeeting(At(NextMonday, 15), At(NextMonday, 16));
+        var meeting = MeetingsTestConstants.NewMeeting(At(NextMonday, 15), At(NextMonday, 16), organiserUserId: organiserUserId);
         GivenCalendar(CreateData(NextMonday, NextFriday, appointments: [_appointment]) with { Meetings = [meeting] });
         Identity
             .Setup(i => i.GetUsernamesByIdAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
@@ -106,11 +106,12 @@ public sealed class GetCalendarHandlerTests : StaffCalendarHandlerTestBase
         returned.Attendees.Select(a => a.Username).Should().Equal(OtherStaffUsername, StaffUsername);
     }
 
-    [TestCase(false, false)]
-    [TestCase(true, true)]
-    public async Task Handle_Meetings_OnlyAnAdminCanChangeThem(bool isAdmin, bool canEdit)
+    [TestCase(false, true, false)]
+    [TestCase(true, true, true)]
+    [TestCase(true, false, false)]
+    public async Task Handle_Meetings_OnlyTheirOrganiserWhoCanArrangeMeetingsCanChangeThem(bool isAdmin, bool isOrganiser, bool canEdit)
     {
-        GivenAMeeting();
+        GivenAMeeting(isOrganiser ? StaffUserId : AdminUserId);
 
         var response = await _handler.Handle(
             new GetCalendarQuery(StaffUserId, NextMonday, NextFriday, StaffActor with { Permissions = TestPermissions.For(isAdmin) }), Token);

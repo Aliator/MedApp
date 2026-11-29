@@ -84,15 +84,15 @@ public sealed class PermissionCatalogueTests
         StandardRoles.AllStaffBeforeRoles.Permissions.Should().BeEquivalentTo(
             [UseApp, ViewPatients, EditPatients, DeletePatients, RegisterReferrals, CreatePathways, WorkPathways, BookAppointments, AttachFiles]);
         StandardRoles.Clinician.Permissions.Should().BeEquivalentTo(
-            [UseApp, ViewPatients, EditPatients, RegisterReferrals, TriageReferrals, CreatePathways, WorkPathways, UnlockStages, FinishWithoutVisit, RecordMdtOutcomes, RecordConsent, BookAppointments, AttachFiles,
-             RecordSpecimens, SignOffResults, WriteLetters, ApproveLetters, SendLetters]);
+            [UseApp, ViewPatients, EditPatients, RegisterReferrals, TriageReferrals, CreatePathways, WorkPathways, UnlockStages, FinishWithoutVisit, RecordMdtOutcomes, RecordConsent, BookAppointments, ArrangeMeetings,
+             AttachFiles, RecordSpecimens, SignOffResults, WriteLetters, ApproveLetters, SendLetters]);
         StandardRoles.SeniorClinician.Permissions.Should().BeEquivalentTo(
             StandardRoles.Clinician.Permissions.Union([UnlockStages, FinishWithoutVisit]));
         StandardRoles.Nurse.Permissions.Should().BeEquivalentTo(
             [UseApp, ViewPatients, EditPatients, RegisterReferrals, CreatePathways, WorkPathways, RecordConsent, BookAppointments, AttachFiles, RecordSpecimens, WriteLetters, SendLetters]);
         StandardRoles.Booking.Permissions.Should().BeEquivalentTo(
             [UseApp, ViewPatients, EditPatients, DeletePatients, RegisterReferrals, BookAppointments, ManageAnyCalendar, ManageClinics, AttachFiles, SendLetters]);
-        StandardRoles.Lab.Permissions.Should().BeEquivalentTo([UseApp, ViewPatients, WorkPathways, AttachFiles, RecordSpecimens, ProcessSpecimens]);
+        StandardRoles.Lab.Permissions.Should().BeEquivalentTo([UseApp, ViewPatients, ArrangeMeetings, WorkPathways, AttachFiles, RecordSpecimens, ProcessSpecimens]);
         StandardRoles.Pathologist.Permissions.Should().BeEquivalentTo(StandardRoles.Lab.Permissions.Union([AuthoriseLabReports]));
         StandardRoles.Manager.Permissions.Should().BeEquivalentTo(
             [UseApp, ViewPatients, AssignPathways, ArrangeMeetings, ManageClinics, ViewInsights, ManageMonitoring]);
@@ -188,10 +188,13 @@ public sealed class PermissionCatalogueTests
             startedWith.Select(r => (r.Id, r.Name, r.Description)));
         // Later migrations add the permissions that came after (AddedWorkingHours: ManageClinics; AddedLetters: the
         // letter permissions; AddedSpecimens: RecordSpecimens and ProcessSpecimens; AddedMdtItems: RecordMdtOutcomes; AddedResults: SignOffResults;
-        // AddedConsentRecords: RecordConsent).
+        // AddedConsentRecords: RecordConsent; GaveClinicalAndLabRolesArrangeMeetings: ArrangeMeetings, but Manager's).
         foreach (var (role, standard) in starting.Zip(startedWith))
             AsNow(role.Permissions).Should().BeEquivalentTo(
-                standard.Permissions.Where(p => p is not (ManageClinics or WriteLetters or ApproveLetters or SendLetters or RecordSpecimens or ProcessSpecimens or RecordMdtOutcomes or SignOffResults or RecordConsent)).Select(p => p.ToString()),
+                standard.Permissions
+                    .Where(p => p is not (ManageClinics or WriteLetters or ApproveLetters or SendLetters or RecordSpecimens or ProcessSpecimens or RecordMdtOutcomes or SignOffResults or RecordConsent))
+                    .Where(p => p != ArrangeMeetings || standard == StandardRoles.Manager)
+                    .Select(p => p.ToString()),
                 standard.Name);
 
         ((string)migration.GetField("AdminId", Private)!.GetValue(null)!).Should().Be(StandardRoles.Admin.Id.ToString());
@@ -272,8 +275,8 @@ public sealed class PermissionCatalogueTests
         // AddedMdtItems gives it RecordMdtOutcomes later.
         ((string[])migration.GetField("SeniorClinicianPermissions", Private)!.GetValue(null)!)
             .Should().BeEquivalentTo(StandardRoles.SeniorClinician.Permissions
-                .Where(p => p is not (RecordSpecimens or ProcessSpecimens or WriteLetters or ApproveLetters or SendLetters or RecordMdtOutcomes or SignOffResults or RecordConsent)).Select(p => p.ToString()),
-                "AddedLetters, AddedSpecimens, AddedMdtItems, AddedResults and AddedConsentRecords add theirs later");
+                .Where(p => p is not (RecordSpecimens or ProcessSpecimens or WriteLetters or ApproveLetters or SendLetters or RecordMdtOutcomes or SignOffResults or RecordConsent or ArrangeMeetings)).Select(p => p.ToString()),
+                "AddedLetters, AddedSpecimens, AddedMdtItems, AddedResults, AddedConsentRecords and GaveClinicalAndLabRolesArrangeMeetings add theirs later");
     }
 
     /// <summary>AddedMdtItems gives RecordMdtOutcomes to Clinician and Senior clinician, as the standard roles have it.</summary>
@@ -286,5 +289,22 @@ public sealed class PermissionCatalogueTests
         ((string)migration.GetField("Permission", Private)!.GetValue(null)!).Should().Be(nameof(RecordMdtOutcomes));
         ((string[])migration.GetField("RoleIds", Private)!.GetValue(null)!).Should().BeEquivalentTo(
             StandardRoles.Starting.Where(r => r.Permissions.Contains(RecordMdtOutcomes)).Select(r => r.Id.ToString()));
+    }
+
+    /// <summary>
+    /// GaveClinicalAndLabRolesArrangeMeetings gives ArrangeMeetings to every starting role that has it now but Manager,
+    /// which had it from the start (the light demo's roles: clinical and lab staff arrange meetings among themselves).
+    /// </summary>
+    [Test]
+    public void ArrangeMeetingsMigration_GivesItToClinicalAndLabRoles_AsTheStandardRolesHaveIt()
+    {
+        const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Static;
+        var migration = typeof(GaveClinicalAndLabRolesArrangeMeetings);
+
+        ((string)migration.GetField("Permission", Private)!.GetValue(null)!).Should().Be(nameof(ArrangeMeetings));
+        ((string[])migration.GetField("RoleIds", Private)!.GetValue(null)!).Should().BeEquivalentTo(
+            StandardRoles.Starting.Where(r => r != StandardRoles.Manager && r.Permissions.Contains(ArrangeMeetings)).Select(r => r.Id.ToString()));
+        StandardRoles.Starting.Where(r => r.Permissions.Contains(ArrangeMeetings)).Should().BeEquivalentTo(
+            [StandardRoles.Clinician, StandardRoles.SeniorClinician, StandardRoles.Lab, StandardRoles.Pathologist, StandardRoles.Manager]);
     }
 }

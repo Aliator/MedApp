@@ -1075,8 +1075,9 @@ jobs:
 
   # The full suite on main (each push, and nightly) gates nothing: Publish deploys alongside it. So a failure has to be
   # loud. The run fails, and this job opens one issue, "Full suite failing on main", or adds a comment to it if it's
-  # already open, with the jobs that failed, the commit and the run. The next run that passes closes it. A run
-  # cancelled by a newer push says nothing: the newer run reports.
+  # already open, with the jobs that failed, the commit and the run. A job its tier skipped isn't a failure. Only a full
+  # run that passes closes the issue: a lighter one didn't run what failed. A run cancelled by a newer push says
+  # nothing: the newer run reports.
   main-report:
     needs: [changes, web, image, e2e, helm, integration-tests, unit-tests]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
@@ -1093,11 +1094,16 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title='Full suite failing on main'
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "- `\(.key)`: \(.value.result)"' <<< "$NEEDS")
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "- `\(.key)`: \(.value.result)"' <<< "$NEEDS")
+          tier=$(jq -r '.changes.outputs.tier // empty' <<< "$NEEDS")
           issue=$(gh issue list --state open --limit 200 --json number,title \
             --jq "[.[] | select(.title == \"$title\")][0].number // empty")
           if [ -z "$failed" ]; then
-            echo "Every job passed."
+            echo "No job failed (tier: ${tier:-unknown})."
+            if [ "$tier" != "full" ]; then
+              echo "Not a full run: the issue, if open, stays open until a full run passes."
+              exit 0
+            fi
             if [ -n "$issue" ]; then
               gh issue close "$issue" --comment "The full suite passes again at $GITHUB_SHA ($EVENT): $RUN_URL"
             fi

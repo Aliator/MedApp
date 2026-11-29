@@ -1,5 +1,6 @@
 using FluentAssertions;
 using MedApp.Application.Calendar.Common;
+using MedApp.Application.Common.Identity;
 using MedApp.Domain.Calendar;
 using static MedApp.UnitTests.Common.Constants.CalendarTestConstants;
 using static MedApp.UnitTests.Common.Constants.MeetingsTestConstants;
@@ -59,6 +60,22 @@ public sealed class MeetingMapperTests
         var meeting = NewMeeting(At(NextMonday, 10), At(NextMonday, 11));
 
         MeetingMapper.ToResponse(meeting, new Dictionary<Guid, string>(), AdminActor, Now).OrganiserUsername.Should().BeNull();
+    }
+
+    [Test]
+    public void ToResponse_CanEdit_OnlyTheOrganiser_NotAnotherWhoCanArrangeMeetings()
+    {
+        var meeting = NewMeeting(At(NextMonday, 10), At(NextMonday, 11));
+        var clinician = new CalendarActor(StaffUserId, StaffUsername, StandardRoles.Clinician.Permissions);
+        var secondAdmin = new CalendarActor(Guid.Parse("0000000d-0000-0000-0000-0000000000a2"), "second.admin", AdminActor.Permissions);
+
+        MeetingMapper.ToResponse(meeting, Usernames, AdminActor, Now).CanEdit.Should().BeTrue();
+        MeetingMapper.ToResponse(meeting, Usernames, clinician, Now).CanEdit.Should().BeFalse();
+        MeetingMapper.ToResponse(meeting, Usernames, secondAdmin, Now).CanEdit.Should().BeFalse();
+
+        var theirs = NewMeeting(At(NextMonday, 10), At(NextMonday, 11), organiserUserId: StaffUserId);
+        MeetingMapper.ToResponse(theirs, Usernames, clinician, Now).CanEdit.Should().BeTrue();
+        MeetingMapper.ToResponse(theirs, Usernames, AdminActor, Now).CanEdit.Should().BeFalse();
     }
 
     [TestCase(true, 0, true)]
