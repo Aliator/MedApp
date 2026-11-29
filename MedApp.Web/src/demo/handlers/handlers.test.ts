@@ -1,6 +1,6 @@
 import {call, startLightDemo} from '../../test/lightDemo';
 import {addOtherClinic, OTHER_CLINIC} from '../../test/otherClinic';
-import {ADMIN, LAB, STAFF} from '../accounts';
+import {ADMIN, EYE_CLINIC_ADMIN, HALLWORTH, LAB, LOWER_LIMB_ADMIN, PEOPLE, personById, STAFF} from '../accounts';
 import {MEETINGS, PATHWAYS, PATIENTS, REFERRALS, TEMPLATES, USERS} from '../ids';
 import {db} from '../store';
 import {today} from '../time';
@@ -104,11 +104,34 @@ describe('the light demo handlers', () => {
   });
 
   it('refuses a meeting to someone who can’t arrange them, and lets them reply to one', async () => {
-    startLightDemo(STAFF);
+    // A nurse (Bea Sandiford, invited to the skin MDT): the Nurse role doesn't arrange meetings.
+    const nurse = personById(USERS.sandiford)!;
+    expect(nurse.permissions).not.toContain('ArrangeMeetings');
+    startLightDemo(nurse);
     expect((await call('POST', '/api/calendar/meetings', {title: 'x'})).status).toBe(403);
-    expect((await call('GET', `/api/calendar/meetings/${MEETINGS.skinMdt}`)).body.myReply).toBe('Accepted');
+    expect((await call('GET', `/api/calendar/meetings/${MEETINGS.skinMdt}`)).body.myReply).toBe('NoReply');
     const declined = await call('PUT', `/api/calendar/meetings/${MEETINGS.skinMdt}/reply`, {reply: 'Declined'});
     expect(declined.body.myReply).toBe('Declined');
+  });
+
+  it('lets every clinic and lab account arrange meetings', () => {
+    for (const person of [STAFF, EYE_CLINIC_ADMIN, LOWER_LIMB_ADMIN, HALLWORTH, LAB]) expect(person.permissions).toContain('ArrangeMeetings');
+  });
+
+  it('lists the viewer’s own team first, then everyone else, each in its order', async () => {
+    startLightDemo(STAFF);
+    const ids = (await call('GET', '/api/calendar/staff')).body.map((s: {userId: string}) => s.userId);
+    const dermatology = [STAFF.id, USERS.sandiford, HALLWORTH.id];
+    expect(ids).toEqual([...dermatology, ...PEOPLE.map((p) => p.id).filter((id) => !dermatology.includes(id))]);
+
+    // With a permission, only its holders, the team first still.
+    const arrangers = (await call('GET', '/api/calendar/staff?permission=ArrangeMeetings')).body.map((s: {userId: string}) => s.userId);
+    expect(arrangers.slice(0, 2)).toEqual([STAFF.id, HALLWORTH.id]);
+    expect(arrangers).not.toContain(USERS.sandiford);
+
+    // An admin, in no team, gets everyone in order.
+    startLightDemo(ADMIN);
+    expect((await call('GET', '/api/calendar/staff')).body.map((s: {userId: string}) => s.userId)).toEqual(PEOPLE.map((p) => p.id));
   });
 
   it('books a stage’s visit, which shows on the pathway and the timeline', async () => {
