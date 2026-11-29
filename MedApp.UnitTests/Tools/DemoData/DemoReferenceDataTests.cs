@@ -121,8 +121,9 @@ public sealed class DemoReferenceDataTests
     }
 
     [TestCase(1, "2026-11-20")]
-    [TestCase(2, "2026-11-23")]
-    public void Timeline_OpenDayAhead_SkipsWeekends(int n, string expected) =>
+    [TestCase(2, "2026-11-21")]
+    [TestCase(3, "2026-11-22")]
+    public void Timeline_OpenDayAhead_CountsTheWeekendToo(int n, string expected) =>
         new DemoTimeline(Now).OpenDayAhead(n).Should().Be(DateOnly.Parse(expected));
 
     [Test]
@@ -130,17 +131,30 @@ public sealed class DemoReferenceDataTests
     {
         var timeline = new DemoTimeline(ChristmasEve);
 
-        timeline.OpenDayAhead(1).Should().Be(new DateOnly(2026, 12, 28));
-        timeline.OpenDaysFromToday(2).Should().Equal(new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 28));
+        timeline.OpenDayAhead(1).Should().Be(new DateOnly(2026, 12, 27));
+        timeline.OpenDaysFromToday(2).Should().Equal(new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 27));
     }
 
     [Test]
-    public void Timeline_WeekdayBack_MovesAWeekendBackToFriday() =>
-        new DemoTimeline(SaturdayMorning).WeekdayBack(0).Should().Be(new DateOnly(2026, 11, 13));
+    public void Timeline_OpenDayBack_IsThatDay_EvenAtAWeekend() =>
+        new DemoTimeline(SaturdayMorning).OpenDayBack(0).Should().Be(new DateOnly(2026, 11, 14));
+
+    [Test]
+    public void Timeline_OpenDayBack_MovesOffAClosedDay() =>
+        new DemoTimeline(ChristmasEve.AddDays(1)).OpenDayBack(0).Should().Be(new DateOnly(2026, 12, 24));
+
+    [Test]
+    public void Timeline_IsOpen_EveryDayOfTheWeek_ButTheClosedDays()
+    {
+        var timeline = new DemoTimeline(Now);
+
+        Enumerable.Range(0, 7).Select(d => timeline.ThisWeek(d)).Should().OnlyContain(date => timeline.IsOpen(date));
+        timeline.IsOpen(new DateOnly(2026, 12, 25)).Should().BeFalse();
+    }
 
     [TestCase("2026-11-19T09:40:00Z", "2026-11-19")]
-    [TestCase("2026-11-16T07:00:00Z", "2026-11-13")]
-    [TestCase("2026-11-14T11:00:00Z", "2026-11-13")]
+    [TestCase("2026-11-16T07:00:00Z", "2026-11-15")]
+    [TestCase("2026-11-14T11:00:00Z", "2026-11-14")]
     [TestCase("2026-12-25T16:30:00Z", "2026-12-24")]
     public void Timeline_LastPast_IsOverBeforeNow_OnAnOpenDay(string now, string expected)
     {

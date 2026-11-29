@@ -21,13 +21,13 @@ namespace MedApp.DevMcp.DemoData;
 
 /// <summary>
 /// The clinic's meetings and calendars (the light demo's base seed and clinical slice): two Dermatology MDTs, one that
-/// has started this morning (or on the last weekday) and the skin cancer team meeting ahead, with their lists; Nadia
-/// Thornbury's blocks for this week and next; Bea Sandiford out all day on the next two open days, so the tour's team
+/// has started this morning (or on the open day before) and the skin cancer team meeting ahead, with their lists; the
+/// demo staff's blocks for this week and next; Bea Sandiford out all day on the next two open days, so the tour's team
 /// meeting suggestions move past them; and the service alerts the admin's rules raise.
 /// </summary>
 public static class DemoClinic
 {
-    /// <summary>Today's MDT (08:00 to 08:45): today's if it has started and run, else the last weekday's.</summary>
+    /// <summary>Today's MDT (08:00 to 08:45): today's if it has started and run, else the open day before's.</summary>
     public static DateTime MdtToday(DemoTimeline t) => t.LastPast(8, 0, 60);
 
     /// <summary>The meetings, made before the work they list.</summary>
@@ -73,7 +73,7 @@ public static class DemoClinic
         harriet = await seed.Send(t.Ago(4, 12, 5), nadia, new ChooseMdtPresenterCommand(harriet.Id, DemoPeople.Aldous.Id, harriet.Version, nadia.Actor), "choose the presenter");
         seed.Tour["mdtItemPresented"] = harriet.Id;
         await List(PriyaHolloway, ahead, "Histology due this week: agree the next step.", t.Ago(2, 12, 0));
-        var felixSeen = DemoTimeline.At(t.WeekdayBack(1), 16, 45);
+        var felixSeen = DemoTimeline.At(t.OpenDayBack(1), 16, 45);
         await List(FelixMoreton, ahead, "Suspicious 9 mm lesion on the shin, dermoscopy uncertain: agree the next step.", felixSeen);
 
         await seed.Send(today.StartUtc.AddMinutes(20), nadia, new RecordMdtOutcomeCommand(aisha.Id,
@@ -82,15 +82,16 @@ public static class DemoClinic
     }
 
     /// <summary>
-    /// Nadia Thornbury's blocks this week and next (lunch daily; Wednesday's triage; the Tuesday and Thursday biopsy
-    /// lists; the Monday and Friday skin clinics), Ravi Aldous's (cut-up, reporting and lunch daily; Tuesday's and
-    /// Thursday's quality checks) and the admin's (lunch daily; Monday's and Thursday's rota planning; Wednesday's
-    /// governance review), Saira Varma's (lunch daily; the Monday and Wednesday eye clinics; the Tuesday and Thursday
-    /// cataract and glaucoma lists; Friday's letters), Mia Castell's (lunch and the biomechanics clinic daily; Tuesday's
-    /// and Thursday's orthotic prescriptions), and when seeded at a weekend, that weekend's sessions for the five (Mia
-    /// Castell's clinic only: the light demo's lunch and prescriptions are past the weekend's hours), each made by its owner, leaving out any that would overlap a visit or meeting
-    /// already in her diary (the app refuses a block over one; the light demo lets them overlap). Then Bea Sandiford's
-    /// outreach clinics on the first two open days from today, from after this morning's MDT if she was at it.
+    /// Every open day this week and next, weekends included (every day is a working day in the demo): Nadia Thornbury's
+    /// blocks (lunch daily; Wednesday's triage; the Tuesday, Thursday and Sunday biopsy lists; the Monday, Friday and
+    /// Saturday skin clinics), Ravi Aldous's (cut-up, reporting and lunch daily; Tuesday's, Thursday's and Saturday's
+    /// quality checks), the admin's (lunch daily; Monday's, Thursday's and Saturday's rota planning; Wednesday's and
+    /// Sunday's governance review), Saira Varma's (lunch daily; the Monday, Wednesday and Saturday eye clinics; the
+    /// Tuesday, Thursday and Sunday cataract and glaucoma lists; Friday's letters) and Mia Castell's (lunch and the
+    /// biomechanics clinic daily; Tuesday's, Thursday's and Saturday's orthotic prescriptions), as the light demo's seed
+    /// has them, each made by its owner, leaving out any that would overlap a visit or meeting already in their diary
+    /// (the app refuses a block over one). Then Bea Sandiford's outreach clinics on the first two open days from today,
+    /// either side of her MDTs.
     /// </summary>
     public static async Task CreateBlocksAsync(DemoSeed seed, MeetingResponse today, MeetingResponse ahead)
     {
@@ -114,8 +115,9 @@ public static class DemoClinic
             }
         }
 
+        // The days of the week, 0 Monday to 6 Sunday.
         foreach (var week in new[] { 0, 7 })
-            for (var day = 0; day < 5; day++)
+            for (var day = 0; day < 7; day++)
             {
                 var date = t.ThisWeek(week + day);
                 if (!t.IsOpen(date))
@@ -123,52 +125,36 @@ public static class DemoClinic
                 await Block(nadia, date, Lunch, (12, 30), (13, 15), null);
                 if (day == 2)
                     await Block(nadia, date, Triage, (9, 0), (10, 30), "Referral triage");
-                if (day is 1 or 3)
+                if (day is 1 or 3 or 6)
                     await Block(nadia, date, ProcedureList, (9, 0), (12, 0), "Biopsy list");
-                if (day is 0 or 4)
+                if (day is 0 or 4 or 5)
                     await Block(nadia, date, Clinic, (13, 30), (17, 0), "Skin clinic");
 
                 await Block(ravi, date, ProcedureList, (8, 30), (10, 30), "Cut-up");
                 await Block(ravi, date, AdminTime, (11, 0), (12, 30), "Reporting");
                 await Block(ravi, date, Lunch, (12, 30), (13, 15), null);
-                if (day is 1 or 3)
+                if (day is 1 or 3 or 5)
                     await Block(ravi, date, AdminTime, (14, 0), (16, 0), "Quality checks");
 
                 await Block(admin, date, Lunch, (12, 30), (13, 15), null);
-                if (day is 0 or 3)
+                if (day is 0 or 3 or 5)
                     await Block(admin, date, AdminTime, (13, 30), (14, 30), "Rota planning");
-                if (day == 2)
+                if (day is 2 or 6)
                     await Block(admin, date, AdminTime, (10, 0), (11, 0), "Governance review");
 
                 await Block(saira, date, Lunch, (12, 30), (13, 15), null);
-                if (day is 0 or 2)
+                if (day is 0 or 2 or 5)
                     await Block(saira, date, Clinic, (9, 0), (12, 30), "Eye clinic");
-                if (day is 1 or 3)
+                if (day is 1 or 3 or 6)
                     await Block(saira, date, ProcedureList, (13, 30), (16, 30), "Cataract and glaucoma list");
                 if (day == 4)
                     await Block(saira, date, AdminTime, (14, 0), (15, 0), "Letters");
 
                 await Block(mia, date, Lunch, (12, 30), (13, 15), null);
                 await Block(mia, date, Clinic, (9, 0), (12, 30), "Biomechanics clinic");
-                if (day is 1 or 3)
+                if (day is 1 or 3 or 5)
                     await Block(mia, date, AdminTime, (14, 0), (15, 30), "Orthotic prescriptions");
             }
-
-        if (t.IsWeekend)
-            foreach (var week in new[] { 0, 7 })
-                foreach (var day in new[] { 5, 6 })
-                {
-                    var date = t.ThisWeek(week + day);
-                    if (t.ClosedDays.Contains(date))
-                        continue;
-                    await Block(nadia, date, Clinic, (9, 0), (12, 0), "Weekend skin clinic");
-                    await Block(nadia, date, AdminTime, (12, 0), (13, 0), "Letters");
-                    await Block(ravi, date, ProcedureList, (9, 0), (11, 0), "Weekend cut-up");
-                    await Block(ravi, date, AdminTime, (11, 0), (13, 0), "Weekend reporting");
-                    await Block(admin, date, AdminTime, (9, 30), (12, 0), "Weekend cover");
-                    await Block(saira, date, Clinic, (9, 0), (12, 0), "Weekend eye clinic");
-                    await Block(mia, date, Clinic, (9, 0), (12, 30), "Biomechanics clinic");
-                }
 
         // Bea Sandiford is out at a clinic all day today and the next open day, so the tour's team meeting can't have her
         // then: adding the team shows who's busy, and the suggestions move on to a time they're all free. Her MDTs those

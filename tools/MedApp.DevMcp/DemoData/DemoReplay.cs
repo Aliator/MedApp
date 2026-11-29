@@ -104,8 +104,8 @@ public static class DemoReplay
     /// A visit for a stage: the booking coordinator books the visit the stage asked for (or books one, if it asked for
     /// none), with <paramref name="staff"/> in a room; then, unless it's still ahead, the clinician records it attended.
     /// <para>
-    /// The story's times are relative to "now", so on some days two of them land together (two "days ago" moved back
-    /// off a weekend to the same Friday, say). The visit keeps its day, at the nearest time the clinician is free (by the
+    /// The story's times are relative to "now", so on some days two of them land together (a visit "this morning" moved
+    /// back to the day before, beside one "a day ago", say). The visit keeps its day, at the nearest time the clinician is free (by the
     /// app's own rule, <see cref="CalendarClashes"/>: their working day, appointments, meetings and blocks) with a room
     /// free: later first, then earlier, never across "now" and never before it was booked. It returns the start it got,
     /// which the story times the rest of the stage from.
