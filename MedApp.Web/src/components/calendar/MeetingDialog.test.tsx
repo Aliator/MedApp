@@ -1,6 +1,7 @@
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {useState} from 'react';
 import type {Availability, Meeting} from '../../api/calendar';
+import {addDays} from '../../utils/calendarSlots';
 import {SaveShortcutProvider} from '../forms/SaveShortcut';
 import {HalfViewContext} from '../pages/halfView';
 import {
@@ -87,18 +88,23 @@ const dialog = () => within(openDialog() ?? document.body);
 const requests = (fetch: ReturnType<typeof mockApi>, method: string, path: string) =>
   fetch.mock.calls.map(([r]) => r as Request).filter((r) => r.method === method && new URL(r.url).pathname === path);
 
-/** The availability queries asked, each as its range, length, people and meeting left out. */
+/** Whether an availability query is the day picker's, for who works which days: the next 31 days. */
+const isWorkingDaysQuery = (q: URLSearchParams) => q.get('To') === addDays(q.get('From') ?? '', 30);
+
+/** The availability queries asked for times (not the day picker's), each as its range, length, people and meeting left out. */
 const availabilityAsked = (fetch: ReturnType<typeof mockApi>) =>
-  requests(fetch, 'GET', '/api/calendar/availability').map((r) => {
-    const q = new URL(r.url).searchParams;
-    return {
-      from: q.get('From'),
-      to: q.get('To'),
-      minutes: q.get('DurationMinutes'),
-      people: q.getAll('StaffUserIds').sort(),
-      except: q.get('ExceptMeetingId'),
-    };
-  });
+  requests(fetch, 'GET', '/api/calendar/availability')
+    .filter((r) => !isWorkingDaysQuery(new URL(r.url).searchParams))
+    .map((r) => {
+      const q = new URL(r.url).searchParams;
+      return {
+        from: q.get('From'),
+        to: q.get('To'),
+        minutes: q.get('DurationMinutes'),
+        people: q.getAll('StaffUserIds').sort(),
+        except: q.get('ExceptMeetingId'),
+      };
+    });
 
 const bodyOf = (fetch: ReturnType<typeof mockApi>, method: string, path: string) => requests(fetch, method, path).at(-1)!.clone().json();
 
@@ -313,6 +319,59 @@ describe('MeetingDialog', {timeout: 30_000}, () => {
     await user.click(screen.getByRole('option', {name: '1 hour 30 minutes'}));
     expect(dialog().getByText('It would end after 18:00, the end of the working day the times are chosen from.')).toBeInTheDocument();
     expect(isDisabled(dialog().getByRole('button', {name: 'Add Meeting'}))).toBe(true);
+  });
+
+  it('offers a weekend day when everyone going works it, asking who works which days for the next month', async () => {
+    const everyDay = (from: string) => Array.from({length: 31}, (_, i) => ({date: addDays(from, i), free: []}));
+    const {user, fetch} = renderDialog(
+      {},
+      {
+        availability: (q) =>
+          isWorkingDaysQuery(q)
+            ? {from: q.get('From')!, to: q.get('To')!, days: everyDay(q.get('From')!)}
+            : q.get('From') === '2026-12-05'
+              ? {from: '2026-12-05', to: '2026-12-05', days: [{date: '2026-12-05', free: [at('2026-12-05', '08:00', '18:00')]}]}
+              : {suggestions: SUGGESTIONS},
+      },
+    );
+
+    await waitFor(() =>
+      expect(requests(fetch, 'GET', '/api/calendar/availability').some((r) => new URL(r.url).search.includes('From=2026-11-16&To=2026-12-16'))).toBe(true),
+    );
+    await user.type(await dialog().findByRole('combobox', {name: /Day/}), '5 December 2026{Enter}');
+    expect(await dialog().findByText('Saturday 5 December, 08:00 to 09:00, 1 person')).toBeInTheDocument();
+    expect(dialog().getByText('Everyone is free then.')).toBeInTheDocument();
+  });
+
+  it("doesn't offer a weekend day nobody going works (by default, Monday to Friday)", async () => {
+    const weekdays = (from: string) =>
+      Array.from({length: 31}, (_, i) => addDays(from, i))
+        .filter((date) => ![0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
+        .map((date) => ({date, free: []}));
+    const {user} = renderDialog(
+      {},
+      {
+        availability: (q) =>
+          isWorkingDaysQuery(q)
+            ? {from: q.get('From')!, to: q.get('To')!, days: weekdays(q.get('From')!)}
+            : {from: q.get('From')!, to: q.get('To')!, days: weekdays(q.get('From')!).filter((d) => d.date <= q.get('To')!), suggestions: SUGGESTIONS},
+      },
+    );
+
+    await waitFor(() => expect(dialog().getAllByRole('button', {name: /Tue 17 Nov/}).length).toBeGreaterThan(0));
+    await user.type(await dialog().findByRole('combobox', {name: /Day/}), '5 December 2026{Enter}');
+    // The day isn't taken, so there's no start to choose.
+    expect(isDisabled(dialog().getByRole('combobox', {name: /Start/}))).toBe(true);
+    expect(dialog().queryByText(/Saturday 5 December/)).toBeNull();
+  });
+
+  it("says when someone going doesn't work the meeting's day, and won't save it", async () => {
+    const {user} = renderDialog({meeting: MEETING}, {availability: (q) => ({from: q.get('From')!, to: q.get('To')!, days: [], suggestions: SUGGESTIONS})});
+
+    await user.click(await dialog().findByRole('button', {name: 'Change'}));
+
+    expect(await dialog().findByText('Not everyone going works on this day. Choose another day.')).toBeInTheDocument();
+    expect(isDisabled(dialog().getByRole('button', {name: 'Save'}))).toBe(true);
   });
 
   it("says so when the staff can't be loaded", async () => {

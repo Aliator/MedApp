@@ -46,7 +46,7 @@ public static class DemoEyeClinic
         seed.Tour["eyeBiometryBooked"] = edith.Id;
         await DoAsync(seed, edith, Triage, t.Ago(20, 9, 30));
 
-        var assessment = DemoTimeline.At(t.WeekdayBack(7), 10, 0);
+        var assessment = DemoTimeline.At(t.OpenDayBack(7), 10, 0);
         assessment = await VisitAsync(seed, edith, CataractAssessment, saira, assessment, 30, ProcedureRoom, t.Ago(19, 12, 0));
         await StartAsync(seed, edith, CataractAssessment, assessment);
         await FinishAsync(seed, edith, CataractAssessment, assessment.AddMinutes(35), "Wants surgery and suitable");
@@ -87,7 +87,7 @@ public static class DemoEyeClinic
         await DoAsync(seed, freya, Triage, t.Ago(5, 9, 30));
 
         // The examination, then the swab's own visit straight after it (each stage's gate needs its visit).
-        var exam = DemoTimeline.At(t.WeekdayBack(3), 10, 0);
+        var exam = DemoTimeline.At(t.OpenDayBack(3), 10, 0);
         exam = await VisitAsync(seed, freya, "Eye examination", saira, exam, 15, ProcedureRoom, t.Ago(5, 9, 50));
         await StartAsync(seed, freya, "Eye examination", exam);
         await FinishAsync(seed, freya, "Eye examination", exam.AddMinutes(17), "Swab needed");

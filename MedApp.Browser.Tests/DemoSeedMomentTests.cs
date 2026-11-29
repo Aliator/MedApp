@@ -4,6 +4,7 @@ using MedApp.Browser.Hosting;
 using MedApp.Browser.Infrastructure;
 using MedApp.DevMcp.DemoData;
 using MedApp.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 
 namespace MedApp.Browser.Tests;
@@ -62,7 +63,32 @@ public sealed class DemoSeedMomentTests
     [TestCaseSource(nameof(Year))]
     public Task Seed_EveryDayOfAYear_LoadsTheWholeStory(DateTime now) => SeedAsync(now);
 
-    private static async Task SeedAsync(DateTime now)
+    /// <summary>
+    /// Every day is a working day in the demo (the owner, 29 November 2026): seeded on a Sunday, everyone but Tom
+    /// Hallworth works all seven days, 08:00 to 18:00, and this weekend has the usual blocks.
+    /// </summary>
+    [Test]
+    public async Task Seed_OnASunday_GivesTheWeekendFullHoursAndBlocks()
+    {
+        await SeedAsync(new DateTime(2026, 11, 29, 11, 0, 0, DateTimeKind.Utc), async db =>
+        {
+            var hours = await db.StaffHours.AsNoTracking().ToListAsync();
+            var byPerson = hours.GroupBy(h => h.StaffUserId).Select(g => g.ToList()).ToList();
+            byPerson.Should().HaveCount(10);
+            byPerson.Where(days => days.Count == 7).Should().HaveCount(9)
+                .And.OnlyContain(days => days.All(d => d.Starts == new TimeOnly(8, 0) && d.Ends == new TimeOnly(18, 0)));
+            byPerson.Single(days => days.Count != 7).Select(d => d.DayOfWeek).Should()
+                .BeEquivalentTo([DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday]);
+            (await db.SiteHours.AsNoTracking().CountAsync(h => h.DayOfWeek == DayOfWeek.Saturday || h.DayOfWeek == DayOfWeek.Sunday))
+                .Should().BeGreaterThanOrEqualTo(2);
+
+            var starts = await db.CalendarBlocks.AsNoTracking().Select(b => b.StartUtc).ToListAsync();
+            starts.Count(b => b.Date == new DateTime(2026, 11, 28)).Should().BeGreaterThan(5);
+            starts.Count(b => b.Date == new DateTime(2026, 11, 29)).Should().BeGreaterThan(5);
+        });
+    }
+
+    private static async Task SeedAsync(DateTime now, Func<MedAppDbContext, Task>? check = null)
     {
         // In memory, shared by the seed's connections while this one keeps it open: as the build's file, without the disk.
         var database = new BrowserDatabase($"file:demo-seed-{Guid.NewGuid():N}?mode=memory&cache=shared");
@@ -80,5 +106,12 @@ public sealed class DemoSeedMomentTests
 
         await TestContext.Out.WriteLineAsync($"Seeded in {timer.Elapsed.TotalSeconds:0.0} s");
         summary["tour"].Should().NotBeNull();
+
+        if (check is not null)
+        {
+            await using var after = new ServiceCollection().AddBrowserBackend(database).BuildServiceProvider();
+            await using var scope = after.CreateAsyncScope();
+            await check(scope.ServiceProvider.GetRequiredService<MedAppDbContext>());
+        }
     }
 }

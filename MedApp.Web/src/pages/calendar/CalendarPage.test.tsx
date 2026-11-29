@@ -219,6 +219,17 @@ describe('CalendarPage', {timeout: 30_000}, () => {
     expect(onSearchChange).toHaveBeenLastCalledWith({date: undefined, view: 'week'});
   });
 
+  it('steps a day at a time in the day view, weekends included (a weekend shows as not worked)', async () => {
+    const friday = renderPage({search: {view: 'day', date: '2026-11-27'}});
+    await friday.user.click(await screen.findByRole('button', {name: 'Next day'}));
+    expect(friday.onSearchChange).toHaveBeenLastCalledWith({view: 'day', date: '2026-11-28'});
+    friday.unmount();
+
+    const monday = renderPage({search: {view: 'day', date: MONDAY}});
+    await monday.user.click(await screen.findByRole('button', {name: 'Previous day'}));
+    expect(monday.onSearchChange).toHaveBeenLastCalledWith({view: 'day', date: '2026-11-22'});
+  });
+
   it("shows someone else's calendar, chosen by name", async () => {
     const {user, onSearchChange} = renderPage();
 

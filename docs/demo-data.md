@@ -29,9 +29,9 @@ Everything is invented: names, `@example.com` patient emails, `@centre.example` 
 
 **It only runs against a local database** (LocalDB, or SQL Server on localhost): by default the AppHost's SQL container. `admin` is always kept. To load another local database, set `ConnectionStrings__DefaultConnection` first.
 
-**Times are relative to now,** as the light demo's are: what happened "this morning" is the last weekday's when it's run before then or at a weekend, and visits keep to weekdays and off the closed days. When two visits land together (two "days ago" moved back off a weekend to the same Friday), the later one moves to the nearest free time that day. `DemoSeedMomentTests` (`MedApp.Browser.Tests`) seeds the browser's SQLite database at awkward moments; its year's sweep is run by hand.
+**Times are relative to now,** as the light demo's are: what happened "this morning" is the day before's when it's run before then, and visits keep off the closed days. **Every day is a working day in the demos** (the owner, 29 November 2026): the centre and everyone but Tom Hallworth (Tuesday to Thursday) work 08:00 to 18:00 all week, so the story is the same whatever day it's loaded; the app's default for anyone without hours stays Monday to Friday. When two visits land together, the later one moves to the nearest free time that day. `DemoSeedMomentTests` (`MedApp.Browser.Tests`) seeds the browser's SQLite database at awkward moments; its year's sweep is run by hand.
 
-**Every account has a calendar today and this week,** as in the light demo (the owner, 20 November 2026): blocks for Nadia Thornbury, Saira Varma (eye clinics, cataract and glaucoma lists, letters), Mia Castell (biomechanics clinics, orthotic prescriptions), Ravi Aldous (cut-up, reporting, quality checks) and the admin (rota planning, a governance review) on weekdays this week and next. **Loaded on a Saturday or Sunday,** the centre opens at the weekend and the five work it (09:00 to 13:00), with weekend sessions on their calendars (Saira Varma's weekend eye clinic, Mia Castell's biomechanics clinic). The light demo also seeds itself again each day; the full app's data stays as loaded until the script runs again.
+**Every account has a calendar every day this week and next,** as in the light demo (the owner, 20 November 2026), weekends included: blocks for Nadia Thornbury, Saira Varma (eye clinics, cataract and glaucoma lists, letters), Mia Castell (biomechanics clinics, orthotic prescriptions), Ravi Aldous (cut-up, reporting, quality checks) and the admin (rota planning, a governance review), less any over their visits or meetings. The light demo also seeds itself again each day; the full app's data stays as loaded until the script runs again.
 
 **Needs your attention shows for every account:** Nadia Thornbury's results, letters and referrals; Saira Varma's referral awaiting triage (Ruth Penhaligon's); Ravi Aldous's lab cases at risk, overdue and ready to report; and the admin's data requests, from Tobias Lund's own request (received 26 days ago, identity checked in person, due within the week; `tour.dataRequest` in the summary).
 
@@ -53,8 +53,6 @@ Everything is invented: names, `@example.com` patient emails, `@centre.example` 
 | Saira Varma, consultant ophthalmologist | `s.varma` | Clinician; the Eye clinic's clinic admin |
 | Clara Ferrand, ophthalmic nurse | `c.ferrand` | Nurse; the Eye clinic |
 | Mia Castell, clinical lead podiatrist | `m.castell` | Clinician; Lower limb biomechanics' clinic admin |
-
-The light demo has Jo Whitlock and Hannah Marsh in no team; the full app's team walls need them in every clinic for the work they do.
 
 ### Templates
 
@@ -89,11 +87,8 @@ Dermatology's ten reviewed templates (`docs/pathways/dermatology.yaml`) and the 
 - **A template stage's own notes:** the model has a description per stage definition, shared by name, so stages show the definition's.
 - **Leah Corrin's Triage needing a visit and consent:** there's no command to change a pathway's stage gates, so the seed sets them on her stage, as the light demo's seed does.
 - **Tom Hallworth at the morning MDT:** it's before his working day, which the app refuses, so he isn't invited.
-- **Calendar blocks over a visit or meeting:** the app refuses them, so those are left out.
 - **Visits and consent the gates need:** where the light demo finishes a stage without them, the story adds them.
 - **Ellis Varden's target date** is his referral's waiting-time clock's, not a date typed in.
-- **Jo Whitlock and Hannah Marsh in the Eye clinic too:** assigning its pathways and booking and registering its work needs them in its team, as for Dermatology.
-- **Joel Brannock's casting:** the light demo's has no visit; its gate needs one, so it has a short visit straight after his assessment. His fitting is booked at 10:00 on the first open day it's still ahead (the light demo's may be this morning's, already past). His custom orthotics card has no API, so it stays in the light demo.
-- **Mia Castell at the weekend:** only her biomechanics clinic; the light demo's lunch and prescriptions there are past the weekend's 13:00.
+- **Joel Brannock's casting:** the light demo's has no visit; its gate needs one, so it has a short visit straight after his assessment. His custom orthotics card has no API, so it stays in the light demo.
 - **Freya Tolland's swab at her examination visit:** each stage's gate needs a visit of its own, so her Take eye swab has its own short visit straight after the examination.
 - **The retention review's made-up record** (Grace Abernethy's care ended eight years ago): the full app works it out from the record, so she isn't due.

@@ -1,5 +1,6 @@
 import {accountTypeOf, type AccountType, type TeamMemberRole} from '../auth/accountTypes';
 import {ADMIN_PERMISSIONS, type Permission} from '../auth/permissions';
+import {permissionsOf} from './roles';
 import {TEAM_NAMES, TEAMS, USERS} from './ids';
 
 /** A team someone belongs to, and their role in it. */
@@ -23,33 +24,10 @@ export interface DemoPerson {
 const member = (teamId: string): DemoMembership => ({teamId, role: 'Member'});
 
 /** What the Clinician role allows (the API's `StandardRoles.Clinician`). */
-const CLINICIAN: Permission[] = [
-  'ArrangeMeetings',
-  'UseApp',
-  'ViewPatients',
-  'EditPatients',
-  'RegisterReferrals',
-  'TriageReferrals',
-  'CreatePathways',
-  'WorkPathways',
-  'UnlockStages',
-  'FinishWithoutVisit',
-  'RecordMdtOutcomes',
-  'RecordConsent',
-  'BookAppointments',
-  'AttachFiles',
-  'RecordSpecimens',
-  'SignOffResults',
-  'WriteLetters',
-  'ApproveLetters',
-  'SendLetters',
-];
-
-/** What the Lab role allows (the API's `StandardRoles.Lab`). */
-const LAB_ROLE: Permission[] = ['UseApp', 'ArrangeMeetings', 'ViewPatients', 'WorkPathways', 'AttachFiles', 'RecordSpecimens', 'ProcessSpecimens'];
+const CLINICIAN = permissionsOf('clinician');
 
 /** What the Pathologist role allows (MC15's new starting role): the Lab role's, and authorising lab reports. */
-export const PATHOLOGIST_ROLE: Permission[] = [...LAB_ROLE, 'AuthoriseLabReports'];
+export const PATHOLOGIST_ROLE: Permission[] = permissionsOf('pathologist');
 
 /**
  * The admin account a visitor can be: Admin alone, read only (decision 182 of `docs/multi-clinic-plan.md`): the
@@ -110,11 +88,11 @@ export const LAB: DemoPerson = {
   fullName: 'Ravi Aldous',
   jobTitle: 'Consultant histopathologist',
   roles: ['Lab', 'Pathologist'],
-  permissions: PATHOLOGIST_ROLE,
+  permissions: permissionsOf('lab', 'pathologist'),
   teams: [member(TEAMS.lab)],
 };
 
-/** The four accounts the login page offers (decision 188; the Eye clinic's, the owner, 20 November 2026). */
+/** The five accounts the login page offers (decision 188; the Eye clinic's, the owner, 20 November 2026; Lower limb biomechanics'). */
 export const DEMO_ACCOUNTS = [ADMIN, CLINIC_ADMIN, EYE_CLINIC_ADMIN, LOWER_LIMB_ADMIN, LAB] as const;
 
 /** Someone's account type, from their roles and their teams (as they start, or as changed since). */
@@ -125,7 +103,7 @@ export const accountTypeOfPerson = (person: DemoPerson, teams: readonly DemoMemb
 export function accountDescription(person: DemoPerson): string {
   const type = accountTypeOfPerson(person);
   const clinic = TEAM_NAMES.find(([id]) => person.teams.some((t) => t.teamId === id && t.role === 'ClinicAdmin'))?.[1];
-  const label = {Admin: 'Admin, read only', ClinicAdmin: `Clinic admin (${clinic})`, Staff: person.teams.length ? 'Staff (the lab)' : 'Staff'}[type];
+  const label = {Admin: 'Admin, read only', ClinicAdmin: `Clinic admin (${clinic})`, Staff: person.teams.some((t) => t.teamId === TEAMS.lab) ? 'Staff (the lab)' : 'Staff'}[type];
   const roles = person.roles.filter((r) => r !== 'Admin');
   return `${label}.${roles.length ? ` ${roles.join(' and ')}.` : ''} ${person.jobTitle}.`;
 }
@@ -133,7 +111,13 @@ export function accountDescription(person: DemoPerson): string {
 /** How the walkthrough and the login page name an account: "the admin", or the person's name. */
 export const accountLabel = (person: DemoPerson) => (person.roles.includes('Admin') ? 'the admin' : person.fullName);
 
-/** The rest of the clinic, who appear in lists and on pathways but can't be signed in as. */
+/** Jo Whitlock and Hannah Marsh work for every clinic (the team walls need it: they assign and book their work). */
+const everyClinic = (): DemoMembership[] => [member(TEAMS.dermatology), member(TEAMS.eyeClinic), member(TEAMS.lowerLimb)];
+
+/**
+ * The rest of the clinic, who appear in lists and on pathways but can't be signed in as: in the same teams, with the
+ * permissions of the same roles, as the full demo's (`DemoPeople`).
+ */
 const OTHERS: DemoPerson[] = [
   {
     id: USERS.whitlock,
@@ -141,8 +125,8 @@ const OTHERS: DemoPerson[] = [
     fullName: 'Jo Whitlock',
     jobTitle: 'Service manager',
     roles: ['Manager'],
-    permissions: ['UseApp', 'ViewPatients', 'ViewInsights', 'ArrangeMeetings'],
-    teams: [],
+    permissions: permissionsOf('manager'),
+    teams: everyClinic(),
   },
   {
     id: USERS.sandiford,
@@ -150,7 +134,7 @@ const OTHERS: DemoPerson[] = [
     fullName: 'Bea Sandiford',
     jobTitle: 'Clinical nurse specialist: skin cancer',
     roles: ['Nurse'],
-    permissions: ['UseApp', 'ViewPatients', 'WorkPathways', 'BookAppointments'],
+    permissions: permissionsOf('nurse'),
     teams: [member(TEAMS.dermatology)],
   },
   {
@@ -159,7 +143,7 @@ const OTHERS: DemoPerson[] = [
     fullName: 'Clara Ferrand',
     jobTitle: 'Ophthalmic nurse',
     roles: ['Nurse'],
-    permissions: ['UseApp', 'ViewPatients', 'WorkPathways', 'BookAppointments'],
+    permissions: permissionsOf('nurse'),
     teams: [member(TEAMS.eyeClinic)],
   },
   {
@@ -168,8 +152,8 @@ const OTHERS: DemoPerson[] = [
     fullName: 'Hannah Marsh',
     jobTitle: 'Booking coordinator',
     roles: ['Booking'],
-    permissions: ['UseApp', 'ViewPatients', 'BookAppointments', 'RegisterReferrals'],
-    teams: [],
+    permissions: permissionsOf('booking'),
+    teams: everyClinic(),
   },
 ];
 

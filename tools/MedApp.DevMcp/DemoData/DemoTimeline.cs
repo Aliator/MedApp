@@ -4,8 +4,9 @@ namespace MedApp.DevMcp.DemoData;
 
 /// <summary>
 /// The moments in the demo's story, all relative to "now" as the light demo's are (<c>MedApp.Web/src/demo/time.ts</c>):
-/// a UK time on a day so many days ago, the open days either side of today, and this week's days. Visits keep to
-/// weekdays (and off the closed days the seed adds), and what happens "today" is kept in the past.
+/// a UK time on a day so many days ago, the open days either side of today, and this week's days. Every day is a working
+/// day in the demo, weekends included (the owner, 29 November 2026: the seed gives the centre and its staff seven-day
+/// hours); only the closed days the seed adds aren't. What happens "today" is kept in the past.
 /// </summary>
 public sealed class DemoTimeline
 {
@@ -21,9 +22,6 @@ public sealed class DemoTimeline
 
     /// <summary>Today, UK time.</summary>
     public DateOnly Today { get; }
-
-    /// <summary>Whether it's seeded on a Saturday or Sunday, when the centre and the four demo accounts work the weekend.</summary>
-    public bool IsWeekend => Today.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 
     /// <summary>This week's Monday (UK).</summary>
     public DateOnly ThisMonday { get; }
@@ -47,8 +45,8 @@ public sealed class DemoTimeline
     /// <summary>A moment <paramref name="days"/> before today at a UK time of day (the light demo's <c>ago</c>).</summary>
     public DateTime Ago(int days, int hour = 10, int minute = 0) => At(Today.AddDays(-days), hour, minute);
 
-    /// <summary>Whether the centre is open on a date: a weekday, and not one of its closed days.</summary>
-    public bool IsOpen(DateOnly date) => WorkingHours.IsWorkingDay(date) && !ClosedDays.Contains(date);
+    /// <summary>Whether the centre is open on a date: any day of the week, but not one of its closed days.</summary>
+    public bool IsOpen(DateOnly date) => !ClosedDays.Contains(date);
 
     /// <summary>The <paramref name="n"/>-th open day after today (1 is the next one), so a booking is always ahead.</summary>
     public DateOnly OpenDayAhead(int n)
@@ -74,11 +72,11 @@ public sealed class DemoTimeline
         return days;
     }
 
-    /// <summary>About <paramref name="n"/> days ago, moved back to a weekday (clinics don't run at weekends).</summary>
-    public DateOnly WeekdayBack(int n)
+    /// <summary><paramref name="n"/> days ago, or the open day before it (the closed days are all ahead, so it's that day).</summary>
+    public DateOnly OpenDayBack(int n)
     {
         var date = Today.AddDays(-n);
-        while (!WorkingHours.IsWorkingDay(date))
+        while (!IsOpen(date))
             date = date.AddDays(-1);
         return date;
     }
@@ -93,8 +91,8 @@ public sealed class DemoTimeline
 
     /// <summary>
     /// The latest open day whose <paramref name="hour"/>:<paramref name="minute"/> plus <paramref name="minutes"/> is in the
-    /// past (today's, once it's over, unless the centre is closed today; else the last weekday's): a visit "this morning"
-    /// that has happened.
+    /// past (today's, once it's over, unless the centre is closed today; else the open day before's): a visit "this
+    /// morning" that has happened.
     /// </summary>
     public DateTime LastPast(int hour, int minute, int minutes)
     {

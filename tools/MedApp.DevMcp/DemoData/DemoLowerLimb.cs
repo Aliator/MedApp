@@ -54,7 +54,7 @@ public static class DemoLowerLimb
         seed.Tour["lowerLimbFittingBooked"] = joel.Id;
         await DoAsync(seed, joel, Triage, t.Ago(28, 9, 30));
 
-        var assessment = await VisitAsync(seed, joel, Biomechanics, mia, DemoTimeline.At(t.WeekdayBack(14), 11, 0), 45, ProcedureRoom, t.Ago(27, 12, 0));
+        var assessment = await VisitAsync(seed, joel, Biomechanics, mia, DemoTimeline.At(t.OpenDayBack(14), 11, 0), 45, ProcedureRoom, t.Ago(27, 12, 0));
         await StartAsync(seed, joel, Biomechanics, assessment);
         await FinishAsync(seed, joel, Biomechanics, assessment.AddMinutes(50), "Custom orthotics needed");
 
