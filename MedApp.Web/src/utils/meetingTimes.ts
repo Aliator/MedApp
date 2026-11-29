@@ -1,12 +1,12 @@
 import type {BusyTime, TimeRange} from '../api/calendar';
-import {addDays, formatTimeRange, intervalOf, minutesBetween, overlaps} from './calendarSlots';
+import {addDays, dayOfWeek, formatTimeRange, intervalOf, isWeekday, minutesBetween, overlaps} from './calendarSlots';
 import {parseUtc, ukDay} from './dates';
 
 /**
  * Meeting times, for `MeetingDialog` (team calendar plan, section 4): the lengths offered, the working day's start
  * times on 5-minute steps, the two weeks of suggested times and what comes after them, and who's busy at a time.
  *
- * A meeting is on one weekday, 08:00 to 18:00 UK time, starting and ending on 5-minute boundaries (the server checks
+ * A meeting is on one working day, 08:00 to 18:00 UK time, starting and ending on 5-minute boundaries (the server checks
  * the same). Its time is held as a UK date and minutes from 08:00 that day, and turned into UTC only to save it or
  * compare it with times from the API. The UK's clocks change at 01:00 UTC on a Sunday, never inside a working day.
  */
@@ -21,6 +21,8 @@ export const MEETING_STEP_MINUTES = 5;
 export const WORKING_DAY_MINUTES = 600;
 /** How many days of suggested times are asked for at once: two weeks. */
 export const SUGGESTION_DAYS = 14;
+/** How many days the day picker asks who works on, from today: the most the API answers at once. */
+export const WORKING_DAYS_AHEAD = 31;
 
 const WORKING_DAY_START_HOUR = 8;
 const MINUTE = 60_000;
@@ -140,4 +142,29 @@ export function firstFit(date: string, free: readonly TimeRange[], length: numbe
     if (start + length <= end) return start;
   }
   return undefined;
+}
+
+/** The days everyone going works, as their availability (`GET api/calendar/availability`) lists them, `from` to `to`. */
+export interface KnownWorkingDays {
+  from: string;
+  to: string;
+  days: readonly string[];
+}
+
+/**
+ * Whether the day picker offers a date for a meeting: a day everyone going works, as their availability says for the
+ * days it covers (it lists only the days they all work, closed days left out); after them, a day of the week they all
+ * worked in it, as working hours repeat each week; never a day closed everywhere. Until it has answered, Monday to
+ * Friday, the default working week.
+ */
+export function isMeetingDay(date: string, closed: ReadonlyMap<string, string>, known: KnownWorkingDays | undefined): boolean {
+  if (closed.has(date)) return false;
+  if (!known) return isWeekday(date);
+  if (date >= known.from && date <= known.to) return known.days.includes(date);
+  return known.days.some((day) => dayOfWeek(day) === dayOfWeek(date));
+}
+
+/** Whether the availability asked about covers a date and leaves it out: someone going doesn't work that day. */
+export function isNotEveryonesDay(date: string, known: KnownWorkingDays | undefined): boolean {
+  return known !== undefined && date >= known.from && date <= known.to && !known.days.includes(date);
 }
