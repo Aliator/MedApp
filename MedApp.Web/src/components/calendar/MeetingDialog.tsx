@@ -29,7 +29,7 @@ import {teamsQuery} from '../../api/teams';
 import {ApiError, ApiValidationError, fieldStatus, problemMessage, type ValidationErrors} from '../../api/errors';
 import {useAnnounce} from '../../app/announcements';
 import {can, useCurrentUser} from '../../auth/auth';
-import {formatCalendarDay, formatTimeRange, minutesBetween, sameMoment, ukToday} from '../../utils/calendarSlots';
+import {addDays, formatCalendarDay, formatTimeRange, minutesBetween, sameMoment, ukToday} from '../../utils/calendarSlots';
 import {WEEK_STARTS_ON} from '../../utils/dates';
 import {
   busyLines,
@@ -37,12 +37,16 @@ import {
   DEFAULT_MEETING_LENGTH,
   firstFit,
   formatSuggestion,
+  isMeetingDay,
+  isNotEveryonesDay,
+  type KnownWorkingDays,
   laterFrom,
   lengthLabel,
   lengthOptions,
   startOptions,
   suggestionRange,
   WORKING_DAY_MINUTES,
+  WORKING_DAYS_AHEAD,
   workingDayOffset,
   workingTime,
 } from '../../utils/meetingTimes';
@@ -293,8 +297,14 @@ const NO_PROBLEM: Problem = {validation: null, message: null};
 /** A date the picker offers (this browser's local time, at midnight) as `yyyy-mm-dd`. */
 const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-/** A day can be chosen when it's a weekday and the clinic isn't closed then. */
-const workingDaysOnly = (closed: ReadonlyMap<string, string>) => [(date: Date) => date.getDay() >= 1 && date.getDay() <= 5 && !closed.has(localDate(date))];
+/** A day can be chosen when everyone going works it and the clinic isn't closed then (`isMeetingDay`). */
+const meetingDaysOnly = (closed: ReadonlyMap<string, string>, known: KnownWorkingDays | undefined) => [
+  (date: Date) => isMeetingDay(localDate(date), closed, known),
+];
+
+/** What an availability answer says of the days everyone works, for the day picker. */
+const knownDays = (data: {from?: string; to?: string; days?: {date?: string}[] | null} | undefined): KnownWorkingDays | undefined =>
+  data?.from && data.to ? {from: data.from, to: data.to, days: (data.days ?? []).map((d) => d.date ?? '')} : undefined;
 
 interface MeetingFormProps {
   isOpen: boolean;
@@ -412,6 +422,15 @@ function MeetingForm({isOpen, onClose, onBack, meeting, initial, onSaved}: Meeti
   });
   const dayAvailability = isDayInRange ? suggestions : dayQuery;
   const dayFree = dayAvailability.data?.days?.find((d) => d.date === date)?.free ?? [];
+  // The days everyone going works, for the day picker (the owner, 29 November 2026: not a fixed Monday to Friday, as
+  // someone's hours may include a weekend): the next month's from their availability, the days of the week past it.
+  const workingDays = useQuery({
+    ...availabilityQuery({staffUserIds: forWhom.staffUserIds, durationMinutes: DEFAULT_MEETING_LENGTH, from: today, to: addDays(today, WORKING_DAYS_AHEAD - 1)}),
+    enabled: isReady,
+    placeholderData: keepPreviousData,
+  });
+  // A day chosen (or the meeting's own) that someone going doesn't work: the server would refuse it.
+  const isNotWorked = date !== undefined && isNotEveryonesDay(date, knownDays(dayAvailability.data));
 
   // A day chosen by hand without a start starts at the first time everyone's free for the whole length.
   const start = chosenStart ?? (date ? firstFit(date, dayFree, length) : undefined);
@@ -425,7 +444,13 @@ function MeetingForm({isOpen, onClose, onBack, meeting, initial, onSaved}: Meeti
   const closedName = date !== undefined ? closed.get(date) : undefined;
   const isSaving = actions.create.isPending || actions.save.isPending;
   const canSave =
-    title.trim() !== '' && attendees.length > 0 && times !== undefined && closedName === undefined && !isSaving && (!isMdt || teamId !== '');
+    title.trim() !== '' &&
+    attendees.length > 0 &&
+    times !== undefined &&
+    closedName === undefined &&
+    !isNotWorked &&
+    !isSaving &&
+    (!isMdt || teamId !== '');
 
   const fail = (error: unknown) => {
     if (error instanceof ApiValidationError) {
@@ -619,7 +644,7 @@ function MeetingForm({isOpen, onClose, onBack, meeting, initial, onSaved}: Meeti
               onChange={(value) => setDate(value)}
               // A new meeting is from today on; one already arranged is always editable, to any day, past ones included.
               min={isNew ? (today as ISODateString) : undefined}
-              dateConstraints={workingDaysOnly(closed)}
+              dateConstraints={meetingDaysOnly(closed, knownDays(workingDays.data))}
               weekStartsOn={WEEK_STARTS_ON}
               format="date_weekday"
             />
@@ -643,6 +668,8 @@ function MeetingForm({isOpen, onClose, onBack, meeting, initial, onSaved}: Meeti
         </HStack>
         {closedName !== undefined ? (
           <AlertMessage status="warning" label="Centre closed" message={`The centre is closed on this day (${closedName}). Choose another day.`} />
+        ) : isNotWorked ? (
+          <AlertMessage status="warning" label="Not a working day" message="Not everyone going works on this day. Choose another day." />
         ) : (
           times && attendees.length > 0 && <BusyThen busy={busy} isError={dayAvailability.isError} />
         )}

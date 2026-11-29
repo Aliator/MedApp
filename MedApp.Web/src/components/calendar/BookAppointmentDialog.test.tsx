@@ -197,7 +197,7 @@ describe('BookAppointmentDialog', {timeout: 30_000}, () => {
     expect(await dialog().findByText('Wednesday 25 November, 14:00 to 14:45 with b.staff')).toBeInTheDocument();
     expect(dialog().getByRole('combobox', {name: /Length/})).toHaveTextContent('45 minutes');
     expect(dialog().getByRole('combobox', {name: /With/})).toHaveTextContent('b.staff');
-    expect(calls(fetch)).toContain(`GET /api/calendar?StaffUserId=${STAFF_OTHER.userId}&From=2026-11-23&To=2026-11-27`);
+    expect(calls(fetch)).toContain(`GET /api/calendar?StaffUserId=${STAFF_OTHER.userId}&From=2026-11-23&To=2026-11-29`);
 
     await user.type(dialog().getByRole('textbox', {name: /Notes/}), '  Bring the scan.  ');
     await user.click(dialog().getByRole('button', {name: 'Book'}));
@@ -536,7 +536,7 @@ describe('BookAppointmentDialog', {timeout: 30_000}, () => {
     await screen.findByRole('dialog');
     expect(await dialog().findByText('Week of Monday 30 November')).toBeInTheDocument();
     expect(await dialog().findByRole('button', {name: 'Mon 30, 39 free times'})).toBeInTheDocument();
-    expect(calls(fetch)).toContain(`GET /api/calendar?StaffUserId=${STAFF_ME.userId}&From=2026-11-23&To=2026-11-27`);
+    expect(calls(fetch)).toContain(`GET /api/calendar?StaffUserId=${STAFF_ME.userId}&From=2026-11-23&To=2026-11-29`);
 
     await user.click(dialog().getByRole('button', {name: 'Previous week'}));
     expect(await dialog().findByText(/Nothing is free this week for test-user/)).toBeInTheDocument();
@@ -582,7 +582,7 @@ describe('BookAppointmentDialog', {timeout: 30_000}, () => {
     expect(await dialog().findByRole('button', {name: 'Mon 23, 23 free times'})).toBeInTheDocument();
     expect(dialog().queryByRole('group', {name: /Morning times/})).not.toBeInTheDocument();
     expect(dialog().getByText('Choose a time, or add it to Requires Appointment to book later.')).toBeInTheDocument();
-    expect(calls(fetch)).toContain(`GET /api/calendar?StaffUserId=${STAFF_OTHER.userId}&From=2026-11-23&To=2026-11-27`);
+    expect(calls(fetch)).toContain(`GET /api/calendar?StaffUserId=${STAFF_OTHER.userId}&From=2026-11-23&To=2026-11-29`);
   });
 
   it('says when the calendar cannot be loaded', async () => {

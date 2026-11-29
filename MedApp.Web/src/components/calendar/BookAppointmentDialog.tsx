@@ -242,7 +242,8 @@ function BookingForm({
   // The pathway's team, so Clinic slots lists only its sessions (the same query, shared with the stages').
   const pathwayForClinics = useQuery({...pathwayQuery(chosenPathwayId ?? ''), enabled: isOpen && isClinic && chosenPathwayId !== undefined});
 
-  const weekEnd = addDays(week, 4);
+  // The whole week, so a weekend the person works is offered too (their hours say; by default they don't).
+  const weekEnd = addDays(week, 6);
   const calendar = useQuery({...calendarQuery({staffUserId: staffId, from: week, to: weekEnd}), enabled: isOpen && staffId !== undefined});
   // Every quarter hour that's free (what each day counts, and what's listed), and with a finer step, every free time
   // at that step, for the times around the chosen one.
@@ -252,7 +253,7 @@ function BookingForm({
     () => (calendar.data && isFine ? freeStartsByDay(calendar.data, length, now, appointment?.id, stepMinutes) : undefined),
     [calendar.data, length, now, appointment?.id, stepMinutes, isFine],
   );
-  // Monday to Friday: a closed one (a bank holiday) shows as closed, so the days stay under their weekdays.
+  // The days they work: a closed one (a bank holiday) shows as closed, so the days stay under their weekdays.
   const weekDays = (calendar.data?.days ?? []).filter((d) => d.isWorkingDay || (d.closedDayName && worksThatDay(d)));
   const firstFreeDay = weekDays.find((d) => (free[d.date ?? '']?.length ?? 0) > 0)?.date;
 

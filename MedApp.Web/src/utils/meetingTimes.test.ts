@@ -3,6 +3,8 @@ import {
   clockTime,
   firstFit,
   formatSuggestion,
+  isMeetingDay,
+  isNotEveryonesDay,
   laterFrom,
   lengthLabel,
   lengthOptions,
@@ -104,5 +106,31 @@ describe('meetingTimes', () => {
     // Free time from before 08:00 and to after 18:00 is cut to the working day.
     expect(firstFit('2026-11-24', [{startUtc: '2026-11-24T07:00:00Z', endUtc: '2026-11-24T19:00:00Z'}], 60)).toBe(0);
     expect(firstFit('2026-11-24', [{startUtc: '2026-11-24T17:30:00Z', endUtc: '2026-11-24T19:00:00Z'}], 60)).toBeUndefined();
+  });
+
+  it('offers the days everyone going works, from their availability, and never a closed day', () => {
+    const closed = new Map([['2026-12-25', 'Christmas Day']]);
+    // Saturday 28 November to Sunday 6 December asked about: everyone works Monday to Saturday.
+    const known = {from: '2026-11-28', to: '2026-12-06', days: ['2026-11-28', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']};
+    expect(isMeetingDay('2026-11-28', closed, known)).toBe(true);
+    expect(isMeetingDay('2026-11-29', closed, known)).toBe(false);
+    // Past what was asked, the days of the week they worked in it.
+    expect(isMeetingDay('2026-12-19', closed, known)).toBe(true);
+    expect(isMeetingDay('2026-12-20', closed, known)).toBe(false);
+    expect(isMeetingDay('2026-12-25', closed, known)).toBe(false);
+    // Not answered yet: Monday to Friday, the default working week.
+    expect(isMeetingDay('2026-11-28', closed, undefined)).toBe(false);
+    expect(isMeetingDay('2026-11-30', closed, undefined)).toBe(true);
+    // Everyone works every day (the demos): weekends too.
+    const everyDay = {from: '2026-11-28', to: '2026-11-29', days: ['2026-11-28', '2026-11-29']};
+    expect(isMeetingDay('2026-12-13', closed, everyDay)).toBe(true);
+  });
+
+  it('says when a day asked about is one someone going doesn’t work', () => {
+    const known = {from: '2026-11-28', to: '2026-11-29', days: ['2026-11-28']};
+    expect(isNotEveryonesDay('2026-11-29', known)).toBe(true);
+    expect(isNotEveryonesDay('2026-11-28', known)).toBe(false);
+    expect(isNotEveryonesDay('2026-11-30', known)).toBe(false);
+    expect(isNotEveryonesDay('2026-11-29', undefined)).toBe(false);
   });
 });

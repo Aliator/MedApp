@@ -1,9 +1,10 @@
 import type {Schemas} from '../../api/client';
-import {dayOfWeek, nextWeekday} from '../../utils/calendarSlots';
 import {HALLWORTH, LAB, STAFF} from '../accounts';
 import {id, MEETINGS, PATHWAYS, TEAMS, USERS} from '../ids';
+import {lastPast} from '../openDays';
 import type {BaseState, DemoPathway} from '../state';
-import {daysFrom, nowUtc, today, ukTime} from '../time';
+import {daysFrom, ukDateOf, ukTime} from '../time';
+import {PRACTICES} from './setup';
 
 /**
  * The light demo's state for letters, letter templates, the MDT list, consent forms and consent records, with their
@@ -303,20 +304,20 @@ const TEMPLATE_SPECS:[string, string, string, string | null, string][] = [
   ],
 ];
 
-/** The GP practice copied onto seeded letters (synthetic; the demo's directory has no practices). */
+/** The GP practice copied onto seeded letters (synthetic), typed in. */
 const GP = {name: 'Example Lane Surgery (synthetic)', addressLines: '1 Example Lane\nExampleton', postcode: 'ZZ1 1ZZ'};
+
+/** The same practice from the directory (the setup slice's Example Lane Surgery), as a letter's editor chooses it. */
+const directoryGp = () => ({practiceId: PRACTICES.exampleLane, name: 'Example Lane Surgery (synthetic)', addressLines: '1 Example Lane\nExampleton', postcode: 'ZZ1 1AA'});
 
 /** The hospital an onward referral goes to (the hospitals slice's invented Riverside General), its address typed in. */
 const HOSPITAL = {name: 'Riverside General Hospital (synthetic), Dermatology department', addressLines: '1 Riverside Way\nExampleton', postcode: 'ZZ3 3ZZ'};
 
 /**
- * The day today's MDT is on (08:00 to 08:45 UK time): today if that has already started (a weekday after 09:00), else
- * the last weekday, so its outcomes can always be recorded.
+ * The day today's MDT is on (08:00 to 08:45 UK time): today if it has started and run (from 09:10), unless the centre is
+ * closed today, else the open day before, so its outcomes can always be recorded (the full demo's `DemoClinic.MdtToday`).
  */
-function mdtTodayDate(): string {
-  const on = today();
-  return dayOfWeek(on) <= 5 && nowUtc() >= ukTime(on, 9, 0) ? on : nextWeekday(on, -1);
-}
+const mdtTodayDate = () => ukDateOf(lastPast(8, 0, 60));
 
 /** Seeds this slice, after the base seed: letters, the MDTs and their lists, consent forms and records. */
 export function seedClinical(state: BaseState): ClinicalSlice {
@@ -418,8 +419,8 @@ export function seedClinical(state: BaseState): ClinicalSlice {
         createdAt: ago(9, 14, 0),
         lastUpdated: ago(9, 14, 20),
         version: 2,
-        // The draft's editor chooses a GP practice from the directory, which is empty here: the GP is typed in.
-        recipients: [{...gpRecipient(1, 0), kind: 'Other'}, patientRecipient(1, 1, PATHWAYS.biopsyToBook)],
+        // His GP practice, chosen from the directory (as the full demo's letter has it).
+        recipients: [{...gpRecipient(1, 0), ...directoryGp()}, patientRecipient(1, 1, PATHWAYS.biopsyToBook)],
       },
     ),
     letter(

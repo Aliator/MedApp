@@ -1,9 +1,10 @@
 import type {Schemas} from '../../api/client';
-import {ADMIN_PERMISSIONS, type Permission} from '../../auth/permissions';
 import {addDays, dayOfWeek, weekStart} from '../../utils/calendarSlots';
-import {ADMIN, EYE_CLINIC_ADMIN, LAB, PATHOLOGIST_ROLE, PEOPLE, STAFF, type DemoMembership} from '../accounts';
+import {ADMIN, HALLWORTH, PEOPLE, STAFF, type DemoMembership} from '../accounts';
 import {reviewedStageId} from '../clinicTemplates';
 import {ACTIVITY_TYPES, id, PATHWAYS, PATIENTS, REFERRALS, ROOMS, SITES, TEAMS, TEMPLATES, USERS} from '../ids';
+import {nextDate} from '../openDays';
+import {ROLE_SPECS, type RoleKey} from '../roles';
 import {ACTIVITY_TYPE_LIST, ROOM_LIST, SITE} from '../seed';
 import type {BaseState} from '../state';
 import {daysFrom, today, ukTime} from '../time';
@@ -43,7 +44,9 @@ export const ROLES = {
   lab: id(0xf2, 6),
   manager: id(0xf2, 7),
   pathologist: id(0xf2, 8),
-} as const;
+  /** "All staff (before roles)", archived. */
+  allStaff: id(0xf2, 9),
+} as const satisfies Record<RoleKey, string>;
 
 /** Clinic patterns; the sessions they made are in `CLINIC_SESSIONS`. */
 export const CLINIC_PATTERNS = {
@@ -247,52 +250,9 @@ export function nextOn(from: string, weekday: number): string {
   return date;
 }
 
-/** The next `month`-`day` that's today or later (this year's, or next year's). */
-function nextDate(month: number, day: number): string {
-  const year = Number(today().slice(0, 4));
-  const thisYear = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  return thisYear >= today() ? thisYear : `${year + 1}${thisYear.slice(4)}`;
-}
 
 /** A UK clock time, "HH:mm:ss". */
 export const clock = (hours: number, minutes = 0) => `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
-
-/** The API's starting roles (`StandardRoles`): each one's name, description and permissions. */
-const ROLE_SPECS: [keyof typeof ROLES, string, string, readonly Permission[]][] = [
-  [
-    'admin',
-    'Admin',
-    'Runs MedApp: accounts, roles, setup, privacy and oversight, reading every team’s records; no clinical changes. Built in, with fixed permissions.',
-    ADMIN_PERMISSIONS,
-  ],
-  ['clinician', 'Clinician', 'Clinicians who triage referrals and lead pathways.', STAFF.permissions],
-  [
-    'seniorClinician',
-    'Senior clinician',
-    'Senior clinicians: the same permissions as Clinician, unlocking stages and finishing one without its visit included.',
-    STAFF.permissions,
-  ],
-  [
-    'nurse',
-    'Nurse',
-    'Nurses and healthcare assistants who work on pathways.',
-    ['UseApp', 'ViewPatients', 'EditPatients', 'RegisterReferrals', 'CreatePathways', 'WorkPathways', 'RecordConsent', 'BookAppointments', 'AttachFiles', 'RecordSpecimens', 'WriteLetters', 'SendLetters'],
-  ],
-  [
-    'booking',
-    'Booking',
-    'The booking team: patients, referrals, appointments and calendars.',
-    ['UseApp', 'ViewPatients', 'EditPatients', 'DeletePatients', 'RegisterReferrals', 'BookAppointments', 'ManageAnyCalendar', 'ManageClinics', 'AttachFiles', 'SendLetters'],
-  ],
-  ['lab', 'Lab', 'Laboratory staff who work on their pathway stages.', ['UseApp', 'ViewPatients', 'WorkPathways', 'AttachFiles', 'RecordSpecimens', 'ProcessSpecimens']],
-  ['pathologist', 'Pathologist', 'Pathologists: as Lab, and they enter lab cases’ results and authorise their reports.', PATHOLOGIST_ROLE],
-  [
-    'manager',
-    'Manager',
-    'Service managers: assigning work, meetings, Insights and monitoring.',
-    ['UseApp', 'ViewPatients', 'AssignPathways', 'ArrangeMeetings', 'ManageClinics', 'ViewInsights', 'ManageMonitoring'],
-  ],
-];
 
 function seedPractices(state: BaseState, created: string): SetupSlice['practices'] {
   // Some patients' GP practices.
@@ -474,16 +434,24 @@ function seedJobs(): Schemas['ScheduledJobResponse'][] {
   ];
 }
 
-/** Seeds this slice, after the base seed (`state`: read it, or add to it, as the clinic's other records). */
-export function weekendCover(on: string): Record<string, DemoStaffHours> {
-  if (dayOfWeek(on) <= 5) return {};
-  const days = [
-    ...['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((dayOfWeek) => ({dayOfWeek, starts: clock(8), ends: clock(18), siteId: SITES.centre})),
-    ...['Saturday', 'Sunday'].map((dayOfWeek) => ({dayOfWeek, starts: clock(9), ends: clock(13), siteId: SITES.centre})),
-  ];
-  return Object.fromEntries([ADMIN, STAFF, EYE_CLINIC_ADMIN, LAB].map((person) => [person.id, {since: daysFrom(-7, on), days: days.map((d) => ({...d}))}]));
+/** The days of the week, as hours name them. */
+const EVERY_DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/**
+ * Everyone's hours but Tom Hallworth's: every day, 08:00 to 18:00, at the centre, so the demo works the same whatever day
+ * it's seeded or visited (the owner, 29 November 2026; the full demo's `DemoSetup` too). The app's default for anyone
+ * without hours stays Monday to Friday.
+ */
+export function everyDayHours(on: string = today()): Record<string, DemoStaffHours> {
+  return Object.fromEntries(
+    PEOPLE.filter((person) => person.id !== HALLWORTH.id).map((person) => [
+      person.id,
+      {since: daysFrom(-90, on), days: EVERY_DAY.map((dayOfWeek) => ({dayOfWeek, starts: clock(8), ends: clock(18), siteId: SITES.centre}))},
+    ]),
+  );
 }
 
+/** Seeds this slice, after the base seed (`state`: read it, or add to it, as the clinic's other records). */
 export function seedSetup(state: BaseState): SetupSlice {
   const created = ago(200, 9, 0);
   const weekdays = (days: string[], opens: string, closes: string) => days.map((dayOfWeek) => ({dayOfWeek, opens, closes}));
@@ -499,8 +467,9 @@ export function seedSetup(state: BaseState): SetupSlice {
         isArchived: false,
         createdAt: created,
         lastUpdated: created,
-        hours: dayOfWeek(state.seededOn) > 5 ? [...weekdays(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], clock(8), clock(18)), ...weekdays(['Saturday', 'Sunday'], clock(9), clock(13))] : null,
-        hoursSince: dayOfWeek(state.seededOn) > 5 ? daysFrom(-7, state.seededOn) : null,
+        // Open every day (the demo's, the owner, 29 November 2026).
+        hours: weekdays(EVERY_DAY, clock(8), clock(18)),
+        hoursSince: daysFrom(-200, state.seededOn),
       },
       {
         id: MORE_SITES.northfield,
@@ -527,9 +496,9 @@ export function seedSetup(state: BaseState): SetupSlice {
       {id: CLOSED_DAYS.newYearsDay, date: nextDate(1, 1), name: "New Year's Day", siteId: null},
       {id: CLOSED_DAYS.northfieldTraining, date: nextOn(daysFrom(21), 3), name: 'Staff training day', siteId: MORE_SITES.northfield},
     ],
-    // Tom Hallworth works Tuesday to Thursday at the centre; everyone else the default.
+    // Tom Hallworth works Tuesday to Thursday at the centre; everyone else every day.
     staffHours: {
-      ...weekendCover(state.seededOn),
+      ...everyDayHours(state.seededOn),
       [USERS.hallworth]: {
         since: daysFrom(-90),
         days: ['Tuesday', 'Wednesday', 'Thursday'].map((dayOfWeek) => ({dayOfWeek, starts: clock(9), ends: clock(17), siteId: SITES.centre})),
@@ -576,13 +545,13 @@ export function seedSetup(state: BaseState): SetupSlice {
     usedTemplateIds: [DAY_TEMPLATES.adminEarlyTriage, WEEK_TEMPLATES.adminUsualWeek],
     ...seedClinics(),
     memberships: Object.fromEntries(PEOPLE.map((person) => [person.id, person.teams.map((t) => ({...t}))])),
-    roles: ROLE_SPECS.map(([key, name, description, permissions]) => ({
+    roles: (Object.entries(ROLE_SPECS) as [RoleKey, (typeof ROLE_SPECS)[RoleKey]][]).map(([key, spec]) => ({
       id: ROLES[key],
-      name,
-      description,
+      name: spec.name,
+      description: spec.description,
       isBuiltIn: key === 'admin',
-      isArchived: false,
-      permissions: [...permissions],
+      isArchived: 'isArchived' in spec && spec.isArchived,
+      permissions: [...spec.permissions],
       version: 1,
       createdAt: created,
       lastUpdated: created,

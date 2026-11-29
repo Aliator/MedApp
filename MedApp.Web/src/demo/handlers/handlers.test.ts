@@ -166,12 +166,12 @@ describe('the light demo handlers', () => {
   it('lists the viewer’s own team first, then everyone else, each in its order', async () => {
     startLightDemo(STAFF);
     const ids = (await call('GET', '/api/calendar/staff')).body.map((s: {userId: string}) => s.userId);
-    const dermatology = [STAFF.id, USERS.sandiford, HALLWORTH.id];
+    const dermatology = [STAFF.id, USERS.whitlock, USERS.sandiford, USERS.marsh, HALLWORTH.id];
     expect(ids).toEqual([...dermatology, ...PEOPLE.map((p) => p.id).filter((id) => !dermatology.includes(id))]);
 
     // With a permission, only its holders, the team first still.
     const arrangers = (await call('GET', '/api/calendar/staff?permission=ArrangeMeetings')).body.map((s: {userId: string}) => s.userId);
-    expect(arrangers.slice(0, 2)).toEqual([STAFF.id, HALLWORTH.id]);
+    expect(arrangers.slice(0, 3)).toEqual([STAFF.id, USERS.whitlock, HALLWORTH.id]);
     expect(arrangers).not.toContain(USERS.sandiford);
 
     // An admin, in no team, gets everyone in order.

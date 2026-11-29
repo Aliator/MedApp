@@ -1,3 +1,4 @@
+using MedApp.Application.Authentication.Roles.Commands.SetRoleArchived;
 using MedApp.Application.Calendar.ActivityTypes.Commands.CreateActivityType;
 using MedApp.Application.Calendar.ActivityTypes.Commands.SetActivityTypeArchived;
 using MedApp.Application.Calendar.ActivityTypes.Commands.UpdateActivityType;
@@ -10,6 +11,7 @@ using MedApp.Application.Calendar.WeekTemplates.Commands.CreateWeekTemplate;
 using MedApp.Application.Clinics.Commands.CreateClinicPattern;
 using MedApp.Application.Clinics.Commands.CreateClinicSession;
 using MedApp.Application.Clinics.Commands.CreateSessionsFromPattern;
+using MedApp.Application.Common.Identity;
 using MedApp.Application.Consent.Setup;
 using MedApp.Application.Hospitals.Setup;
 using MedApp.Application.Lab.Tests;
@@ -81,6 +83,9 @@ public static class DemoSetup
     public const string Triage = "Triage";
     public const string ProcedureList = "Procedure list";
 
+    /// <summary>The days the centre and its staff work in the demo: all seven.</summary>
+    private static readonly string[] EveryDay = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
     private const string Letterhead = "Community Specialist Centre (synthetic)\n1 Example Way\nExampleton\nZZ9 9ZZ";
     private const string Closing = "Yours sincerely,\n\n\n{{author.name}}\n{{author.jobTitle}}";
     public const string ReLine = "**Re: {{patient.name}}, born {{patient.dateOfBirth}}, NHS number {{patient.nhsNumber}}**";
@@ -106,6 +111,9 @@ public static class DemoSetup
         seed.Sites["Centre"] = Site.MainSiteId;
         foreach (var room in new[] { ClinicRoom1, ProcedureRoom })
             seed.Rooms[room] = (await seed.Send(at.AddMinutes(1), admin, new CreateRoomCommand(Site.MainSiteId, room), $"add {room}")).Id;
+        // Every day is a working day in the demo (the owner, 29 November 2026): the centre opens all week, 08:00 to 18:00.
+        await seed.Send(at.AddMinutes(2), admin, new SetSiteHoursCommand(Site.MainSiteId,
+            EveryDay.Select(d => new SiteHoursDay(d, new TimeOnly(8, 0), new TimeOnly(18, 0))).ToList()), "open the centre every day");
         var northfield = await seed.Send(at.AddMinutes(3), admin, new CreateSiteCommand(Northfield, ["5 Sample Street", "Northfield"], "ZZ5 5EE", "01632 960200"), "add Northfield");
         seed.Sites[Northfield] = northfield.Id;
         foreach (var room in new[] { "Room A", "Room B" })
@@ -143,6 +151,12 @@ public static class DemoSetup
         var generalVersion = await seed.Db(db => db.Teams.Where(x => x.Id == Team.GeneralId).Select(x => x.Version).SingleAsync(seed.Ct));
         await seed.Send(at.AddMinutes(1), admin, new SetTeamArchivedCommand(Team.GeneralId, true, generalVersion), "archive General");
         await DemoPeople.AddMembershipsAsync(seed, at.AddMinutes(5));
+
+        // "All staff (before roles)", which every database starts with, is archived: everyone holds a starting role.
+        var allStaff = await seed.Db(db => db.Roles.Where(r => r.Name == AppRoles.AllStaffBeforeRoles)
+            .Select(r => new { r.Id, r.ConcurrencyStamp }).SingleAsync(seed.Ct));
+        await seed.Send(at.AddMinutes(6), admin, new SetRoleArchivedCommand(allStaff.Id, true, allStaff.ConcurrencyStamp ?? string.Empty, admin.Id, admin.Username),
+            "archive All staff (before roles)");
 
         await CreateTemplatesAsync(seed);
 
@@ -191,25 +205,14 @@ public static class DemoSetup
         })
             seed.LetterTemplates[name] = (await seed.Send(at, admin, new CreateLetterTemplateCommand(name, kind, teamId, Letterhead, body, Closing), $"add the {name} template")).Id;
 
-        // Working hours: Tom Hallworth works Tuesday to Thursday at the centre; everyone else the default.
+        // Working hours: Tom Hallworth works Tuesday to Thursday at the centre; everyone else every day, 08:00 to 18:00, so
+        // the demo works the same whatever day it's seeded or visited (the owner, 29 November 2026; the app's default stays
+        // Monday to Friday).
         await seed.Send(t.Ago(90), admin, new SetStaffHoursCommand(DemoPeople.Hallworth.Id,
             new[] { "Tuesday", "Wednesday", "Thursday" }.Select(d => new StaffHoursDay(d, new TimeOnly(9, 0), new TimeOnly(17, 0), Site.MainSiteId)).ToList(), calendar), "set Tom Hallworth's hours");
-
-        // Seeded at a weekend, the centre and the demo accounts work it, so their calendars have today (the light demo's
-        // weekendCover; Mia Castell too, whose weekend clinic the light demo has).
-        if (t.IsWeekend)
-        {
-            string[] weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-            string[] weekend = ["Saturday", "Sunday"];
-            await seed.Send(t.Ago(7), admin, new SetSiteHoursCommand(Site.MainSiteId,
-                weekdays.Select(d => new SiteHoursDay(d, new TimeOnly(8, 0), new TimeOnly(18, 0)))
-                    .Concat(weekend.Select(d => new SiteHoursDay(d, new TimeOnly(9, 0), new TimeOnly(13, 0)))).ToList()), "open the centre at the weekend");
-            foreach (var person in new[] { DemoPeople.Admin, DemoPeople.Thornbury, DemoPeople.Aldous, DemoPeople.Varma, DemoPeople.Castell })
-                await seed.Send(t.Ago(7), admin, new SetStaffHoursCommand(person.Id,
-                    weekdays.Select(d => new StaffHoursDay(d, new TimeOnly(8, 0), new TimeOnly(18, 0), Site.MainSiteId))
-                        .Concat(weekend.Select(d => new StaffHoursDay(d, new TimeOnly(9, 0), new TimeOnly(13, 0), Site.MainSiteId))).ToList(), calendar),
-                    $"set {person.Username}'s weekend hours");
-        }
+        foreach (var person in seed.People.Where(p => p != DemoPeople.Hallworth))
+            await seed.Send(t.Ago(90), admin, new SetStaffHoursCommand(person.Id,
+                EveryDay.Select(d => new StaffHoursDay(d, new TimeOnly(8, 0), new TimeOnly(18, 0), Site.MainSiteId)).ToList(), calendar), $"set {person.Username}'s hours");
 
         // The closed days: the next bank holidays everywhere, and a training day at Northfield in about three weeks.
         at = t.Ago(30, 9, 0);
