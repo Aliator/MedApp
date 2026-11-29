@@ -1,4 +1,5 @@
 using MedApp.Application.Common.Exceptions;
+using MedApp.Domain.Calendar;
 
 namespace MedApp.Application.Calendar.Common;
 
@@ -19,6 +20,16 @@ public static class CalendarGuards
     {
         if (!actor.CanChangeCalendarOf(ownerUserId))
             throw new ForbiddenException(CalendarActor.NotYourTemplates);
+    }
+
+    /// <summary>
+    /// A 403 (<paramref name="message"/>) unless the actor organised this meeting: only its organiser changes or cancels
+    /// one, MDTs and admins included, as the light demo does.
+    /// </summary>
+    public static void EnsureOrganiserOf(this CalendarActor actor, Meeting meeting, string message)
+    {
+        if (meeting.OrganiserUserId != actor.UserId)
+            throw new ForbiddenException(message);
     }
 
     /// <summary>A 409 for a UK date before today: past days keep what they had.</summary>

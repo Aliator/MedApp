@@ -24,6 +24,8 @@ public sealed class CancelMeetingHandler(
                       ?? throw new NotFoundException(MeetingWalls.NotFoundMessage(request.MeetingId));
         // Another team's meeting is a 404, as if it weren't there (MC11).
         await MeetingWalls.EnsureVisibleAsync(meeting, request.Actor.Teams, calendarRepository, boundary, cancellationToken);
+        // Only its organiser cancels it (a 403), whoever else may arrange meetings.
+        request.Actor.EnsureOrganiserOf(meeting, MeetingLimits.OnlyOrganiserCancels);
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         CalendarGuards.EnsureNotPast(UkTime.DateOf(meeting.StartUtc), UkTime.DateOf(now));

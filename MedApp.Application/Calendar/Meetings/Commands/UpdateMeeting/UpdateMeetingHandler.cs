@@ -14,7 +14,7 @@ using MediatR;
 namespace MedApp.Application.Calendar.Meetings.Commands.UpdateMeeting;
 
 /// <summary>
-/// Changes a meeting, holding the calendar locks of everyone going before and after. It's refused (a 409) when the
+/// Changes a meeting, for its organiser only (a 403 otherwise), holding the calendar locks of everyone going before and after. It's refused (a 409) when the
 /// meeting has changed since the caller read it (<see cref="UpdateMeetingCommand.ExpectedLastUpdated"/>), so a change
 /// made from a stale screen or a drag can't silently undo another admin's. Only the attendees it newly adds must be
 /// staff; anyone already going whose account has gone (or who is no longer staff) is dropped, untold
@@ -41,6 +41,8 @@ public sealed class UpdateMeetingHandler(
                        ?? throw new NotFoundException(MeetingWalls.NotFoundMessage(request.MeetingId));
         // Another team's meeting is a 404, as if it weren't there (MC11).
         await MeetingWalls.EnsureVisibleAsync(existing, request.Actor.Teams, calendarRepository, boundary, cancellationToken);
+        // Only its organiser changes it (a 403), whoever else may arrange meetings.
+        request.Actor.EnsureOrganiserOf(existing, MeetingLimits.OnlyOrganiserChanges);
 
         // The validator requires it; compared here first so a stale change fails without taking anyone's lock.
         var expected = UkTime.Utc(request.ExpectedLastUpdated!.Value);

@@ -36,11 +36,12 @@ public sealed class GetMeetingByIdHandlerTests : MeetingHandlerTestBase
         Identity.Verify(i => i.GetUsernamesByIdAsync(It.IsAny<IEnumerable<Guid>>(), Token), Times.Once);
     }
 
-    [TestCase(true, true)]
-    [TestCase(false, false)]
-    public async Task Handle_UpcomingMeeting_OnlyAnAdminCanChangeIt(bool isAdmin, bool canEdit)
+    [TestCase(true, true, true)]
+    [TestCase(false, true, false)]
+    [TestCase(true, false, false)]
+    public async Task Handle_UpcomingMeeting_OnlyItsOrganiserWhoCanArrangeMeetingsCanChangeIt(bool isAdmin, bool isOrganiser, bool canEdit)
     {
-        GivenMeeting(NewMeeting(At(NextMonday, 10), At(NextMonday, 11)));
+        GivenMeeting(NewMeeting(At(NextMonday, 10), At(NextMonday, 11), organiserUserId: isOrganiser ? StaffUserId : AdminUserId));
 
         var response = await _handler.Handle(new GetMeetingByIdQuery(MeetingId, StaffActor with { Permissions = TestPermissions.For(isAdmin) }), Token);
 

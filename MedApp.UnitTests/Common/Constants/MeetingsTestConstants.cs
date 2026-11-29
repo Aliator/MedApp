@@ -38,7 +38,8 @@ public static class MeetingsTestConstants
         DateTime endUtc,
         IEnumerable<Guid>? attendeeUserIds = null,
         Guid? id = null,
-        string title = Title)
+        string title = Title,
+        Guid? organiserUserId = null)
     {
         var meetingId = id ?? MeetingId;
         return new Meeting
@@ -48,7 +49,7 @@ public static class MeetingsTestConstants
             Notes = Notes,
             StartUtc = startUtc,
             EndUtc = endUtc,
-            OrganiserUserId = AdminUserId,
+            OrganiserUserId = organiserUserId ?? AdminUserId,
             CreatedAtUtc = Now.AddDays(-1),
             LastUpdated = Now.AddDays(-1),
             Attendees = (attendeeUserIds ?? [StaffUserId, OtherStaffUserId])
