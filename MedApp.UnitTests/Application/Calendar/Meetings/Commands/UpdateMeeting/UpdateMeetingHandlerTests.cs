@@ -4,6 +4,8 @@ using FluentAssertions;
 using MedApp.Application.Calendar.Common;
 using MedApp.Application.Calendar.Meetings.Commands.UpdateMeeting;
 using MedApp.Application.Common.Exceptions;
+using MedApp.Application.Common.Identity;
+using MedApp.Application.Common.Teams;
 using MedApp.Domain.Calendar;
 using MedApp.Domain.Notifications;
 using MedApp.UnitTests.Common.Constants;
@@ -332,6 +334,9 @@ public sealed class UpdateMeetingHandlerTests : MeetingHandlerTestBase
     public async Task Handle_AttendeesChanged_InvitesThoseAddedAndTellsThoseTakenOff()
     {
         var thursday = NextMonday.AddDays(3);
+        // calendar.staff organised it (only the organiser changes a meeting).
+        var theirs = NewMeeting(At(NextMonday, 10), At(NextMonday, 11), organiserUserId: StaffUserId);
+        GivenMeeting(theirs);
 
         await _handler.Handle(Command(At(thursday, 9), At(thursday, 10), [OtherStaffUserId, AdminUserId], StaffActor with { Permissions = TestPermissions.Admin }), Token);
 
@@ -462,6 +467,63 @@ public sealed class UpdateMeetingHandlerTests : MeetingHandlerTestBase
 
         _tracked.Attendees.Should().OnlyContain(a => a.Reply == MeetingReply.NoReply && a.RepliedAtUtc == null);
         Sent.Single(s => s.Notification.UserId == StaffUserId).Notification.Message.Should().EndWith(MeetingNotifications.ReplyAgain);
+    }
+
+    [Test]
+    public async Task Handle_TheOrganiser_ChangesIt()
+    {
+        await _handler.Handle(Command(), Token);
+
+        _tracked.Title.Should().Be(OtherTitle);
+        Meetings.Verify(r => r.SaveAsync(Token), Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_AnotherAdmin_ThrowsForbiddenWithoutChangingIt()
+    {
+        var secondAdmin = new CalendarActor(Guid.Parse("0000000d-0000-0000-0000-0000000000a2"), "second.admin", TestPermissions.Admin);
+
+        var act = () => _handler.Handle(Command(actor: secondAdmin), Token);
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage(MeetingLimits.OnlyOrganiserChanges);
+        VerifyUnchanged();
+    }
+
+    [Test]
+    public async Task Handle_AClinicianInTheSameTeamWhoCanArrangeMeetings_ThrowsForbiddenWithoutChangingIt()
+    {
+        // calendar.staff is going, so sees it, and holds ArrangeMeetings (Clinician), but didn't organise it.
+        var clinician = new CalendarActor(StaffUserId, StaffUsername, StandardRoles.Clinician.Permissions,
+            new TeamScope(StaffUserId, [PathwaysTestConstants.TeamId], seesAllTeams: false));
+
+        var act = () => _handler.Handle(Command(actor: clinician), Token);
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage(MeetingLimits.OnlyOrganiserChanges);
+        VerifyUnchanged();
+    }
+
+    [Test]
+    public async Task Handle_AnMdtSomeoneElseOrganised_ThrowsForbidden()
+    {
+        var mdt = NewMeeting(At(NextMonday, 10), At(NextMonday, 11));
+        mdt.IsMdt = true;
+        mdt.TeamId = PathwaysTestConstants.TeamId;
+        GivenMeeting(mdt);
+        var clinician = new CalendarActor(StaffUserId, StaffUsername, StandardRoles.Clinician.Permissions,
+            new TeamScope(StaffUserId, [PathwaysTestConstants.TeamId], seesAllTeams: false));
+
+        var act = () => _handler.Handle(Command(actor: clinician), Token);
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage(MeetingLimits.OnlyOrganiserChanges);
+    }
+
+    /// <summary>Nothing was locked, saved or sent.</summary>
+    private void VerifyUnchanged()
+    {
+        _tracked.Title.Should().Be(Title);
+        Meetings.Verify(r => r.GetForUpdateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        Meetings.Verify(r => r.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
+        Sent.Should().BeEmpty();
     }
 
     [Test]

@@ -2,6 +2,7 @@ using AutoFixture;
 using FluentAssertions;
 using MedApp.Application.Calendar.StaffCalendars.Queries.GetCalendarStaff;
 using MedApp.Application.Common.Identity;
+using MedApp.Application.Common.Teams;
 using MedApp.Domain.Calendar;
 using Moq;
 using static MedApp.UnitTests.Common.Constants.CalendarTestConstants;
@@ -104,6 +105,69 @@ public sealed class GetCalendarStaffHandlerTests : StaffCalendarHandlerTestBase
             It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { StaffUserId, OtherStaffUserId, AdminUserId })),
             Permission.WorkPathways,
             Token), Times.Once);
+    }
+
+    private static readonly Guid MyTeamId = Guid.Parse("4d000000-0000-4000-8000-000000000001");
+    private static readonly Guid TheirTeamId = Guid.Parse("4d000000-0000-4000-8000-000000000002");
+
+    /// <summary>The repository's answer to whose teams are whose: the admin in no team, the others as given.</summary>
+    private void GivenTeams(Guid staffTeam, Guid otherStaffTeam) =>
+        Repository
+            .Setup(r => r.GetTeamsOfStaffAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, IReadOnlySet<Guid>>
+            {
+                [StaffUserId] = new HashSet<Guid> { staffTeam },
+                [OtherStaffUserId] = new HashSet<Guid> { otherStaffTeam },
+            });
+
+    [Test]
+    public async Task Handle_AViewerInATeam_ListsTheirTeamFirstThenEveryoneElseInOrder()
+    {
+        GivenTeams(TheirTeamId, MyTeamId);
+        var viewer = new TeamScope(AdminUserId, [MyTeamId], seesAllTeams: false);
+
+        var response = await _handler.Handle(new GetCalendarStaffQuery(null, viewer), Token);
+
+        response.Select(s => s.UserId).Should().Equal(OtherStaffUserId, StaffUserId, AdminUserId);
+        Repository.Verify(r => r.GetTeamsOfStaffAsync(
+            It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { StaffUserId, OtherStaffUserId, AdminUserId })),
+            Token), Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_AViewerInATeam_KeepsTheOrderWithinEachGroup()
+    {
+        GivenTeams(MyTeamId, MyTeamId);
+        var viewer = new TeamScope(AdminUserId, [MyTeamId], seesAllTeams: false);
+
+        var response = await _handler.Handle(new GetCalendarStaffQuery(null, viewer), Token);
+
+        response.Select(s => s.UserId).Should().Equal(StaffUserId, OtherStaffUserId, AdminUserId);
+    }
+
+    [Test]
+    public async Task Handle_AViewerInATeamWithAPermission_ListsOnlyItsHolders_TheirTeamFirst()
+    {
+        GivenTeams(TheirTeamId, MyTeamId);
+        _holders
+            .Setup(h => h.WhoHoldsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), Permission.WorkPathways, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Guid> { StaffUserId, OtherStaffUserId });
+        var viewer = new TeamScope(AdminUserId, [MyTeamId], seesAllTeams: false);
+
+        var response = await _handler.Handle(new GetCalendarStaffQuery(nameof(Permission.WorkPathways), viewer), Token);
+
+        response.Select(s => s.UserId).Should().Equal(OtherStaffUserId, StaffUserId);
+    }
+
+    [Test]
+    public async Task Handle_AViewerInNoTeam_KeepsTheOrderWithoutAskingWhoseTeamsAreWhose()
+    {
+        var admin = new TeamScope(AdminUserId, [], seesAllTeams: true);
+
+        var response = await _handler.Handle(new GetCalendarStaffQuery(null, admin), Token);
+
+        response.Select(s => s.UserId).Should().Equal(StaffUserId, OtherStaffUserId, AdminUserId);
+        Repository.Verify(r => r.GetTeamsOfStaffAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
