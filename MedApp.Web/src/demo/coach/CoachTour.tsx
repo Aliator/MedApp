@@ -72,6 +72,44 @@ export function placeCard(target: DOMRect | null, card: {width: number; height: 
   return {left: view.width - card.width - EDGE * 2, top: view.height - card.height - EDGE * 2};
 }
 
+/**
+ * Where a card with nothing to point at goes: where the last card was, kept inside the window, so going to another
+ * page doesn't throw it to the bottom corner while that page's target loads; the corner only when there's been none.
+ */
+export function placeWithoutTarget(last: {left: number; top: number} | null, card: {width: number; height: number}, view: {width: number; height: number}) {
+  if (!last) return placeCard(null, card, view);
+  const clamp = (value: number, size: number, room: number) => Math.min(Math.max(value, EDGE), Math.max(EDGE, room - size - EDGE));
+  return {left: clamp(last.left, card.width, view.width), top: clamp(last.top, card.height, view.height)};
+}
+
+/**
+ * Where the last card was put, kept across highlights (each mounts its own `CoachRun`) and, in this tab, across the
+ * page load a step's account switch makes.
+ */
+const PLACE_KEY = __FULL_DEMO__ ? 'medappFullDemo.coachPlace' : 'medappLightDemo.coachPlace';
+let lastPlace: {left: number; top: number} | null | undefined;
+
+function readLastPlace(): {left: number; top: number} | null {
+  if (lastPlace !== undefined) return lastPlace;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as {left?: unknown; top?: unknown} | null;
+    lastPlace = stored && typeof stored.left === 'number' && typeof stored.top === 'number' ? {left: stored.left, top: stored.top} : null;
+  } catch {
+    lastPlace = null;
+  }
+  return lastPlace;
+}
+
+function keepLastPlace(place: {left: number; top: number}) {
+  if (lastPlace && lastPlace.left === place.left && lastPlace.top === place.top) return;
+  lastPlace = place;
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify(place));
+  } catch {
+    // Only where the card starts: without storage it starts in the corner.
+  }
+}
+
 const supportsPopover = () => typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
 
 const topModalDialog = () => [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal')).pop() ?? null;
@@ -183,8 +221,12 @@ function CoachRun({position, host: tour}: {position: CoachPosition; host: TourHo
       const element = card.current;
       if (element) {
         const box = element.getBoundingClientRect();
-        const navRight = target ? sideNavOf(target)?.getBoundingClientRect().right : undefined;
-        const {left, top} = placeCard(target?.getBoundingClientRect() ?? null, {width: box.width, height: box.height}, {width: window.innerWidth, height: window.innerHeight}, navRight);
+        const size = {width: box.width, height: box.height};
+        const view = {width: window.innerWidth, height: window.innerHeight};
+        const {left, top} = target
+          ? placeCard(target.getBoundingClientRect(), size, view, sideNavOf(target)?.getBoundingClientRect().right)
+          : placeWithoutTarget(readLastPlace(), size, view);
+        keepLastPlace({left: Math.round(left), top: Math.round(top)});
         const x = `${Math.round(left)}px`;
         const y = `${Math.round(top)}px`;
         if (element.style.left !== x) element.style.left = x;
@@ -198,6 +240,12 @@ function CoachRun({position, host: tour}: {position: CoachPosition; host: TourHo
 
   const attach = useCallback((element: HTMLDivElement | null) => {
     card.current = element;
+    // Where the last card was, from its first frame, not the window's corner until the first measure.
+    const last = readLastPlace();
+    if (element && last && !element.style.left) {
+      element.style.left = `${last.left}px`;
+      element.style.top = `${last.top}px`;
+    }
     showOnTop(element);
   }, []);
 
