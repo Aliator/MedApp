@@ -1,5 +1,7 @@
+import {LOWER_LIMB_ADMIN} from './accounts';
 import type {ReviewedTemplate} from './dermatologyReviewed';
-import {PATIENTS} from './ids';
+import {PATIENTS, TEAMS} from './ids';
+import {daysFrom, ukTime} from './time';
 
 export const LOWER_LIMB_TEMPLATES: ReviewedTemplate[] = [
   {
@@ -18,21 +20,48 @@ export const LOWER_LIMB_TEMPLATES: ReviewedTemplate[] = [
   },
 ];
 
+/** A custom orthotic (`OrthoticResponse`, less what's worked out per answer: the team's name and the username). */
 export interface DemoOrthotic {
   id: string;
   patientId: string;
+  teamId: string;
   name: string;
+  /** The UK date it was made, YYYY-MM-DD. */
   madeOn: string;
-  status: 'In use' | 'Replaced' | 'Being made';
+  status: 'BeingMade' | 'InUse' | 'Replaced';
+  createdByUserId: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
 }
 
-const orthotic = (n: number) => `000000da-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+export const orthoticId = (n: number) => `000000da-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 
-export const ORTHOTICS: DemoOrthotic[] = [
-  {id: orthotic(1), patientId: PATIENTS.joelBrannock, name: 'Full-length polypropylene, medial heel skive', madeOn: '2026-11-02', status: 'Being made'},
-  {id: orthotic(2), patientId: PATIENTS.joelBrannock, name: 'Three-quarter EVA, 4° rearfoot post', madeOn: '2025-06-18', status: 'In use'},
-  {id: orthotic(3), patientId: PATIENTS.joelBrannock, name: 'Sports insole, carbon fibre shell', madeOn: '2024-03-07', status: 'Replaced'},
-  {id: orthotic(4), patientId: PATIENTS.joelBrannock, name: 'Full-length EVA, first ray cut-out', madeOn: '2022-09-21', status: 'Replaced'},
+/**
+ * Joel Brannock's custom orthotics, newest first, as the full version's demo data has them (`DemoLowerLimb.Orthotics`):
+ * how many days before today each was made (null: on his casting day, still being made). Mia Castell recorded the
+ * earlier pairs from his notes when his pathway started, and the new pair straight after his casting.
+ */
+export const ORTHOTICS: {name: string; daysAgo: number | null; status: DemoOrthotic['status']}[] = [
+  {name: 'Full-length polypropylene, medial heel skive', daysAgo: null, status: 'BeingMade'},
+  {name: 'Three-quarter EVA, 4° rearfoot post', daysAgo: 524, status: 'InUse'},
+  {name: 'Sports insole, carbon fibre shell', daysAgo: 992, status: 'Replaced'},
+  {name: 'Full-length EVA, first ray cut-out', daysAgo: 1525, status: 'Replaced'},
 ];
 
-export const orthoticsFor = (patientId: string) => ORTHOTICS.filter((o) => o.patientId === patientId);
+/** The seed's orthotics, made by Lower limb biomechanics; `castingDay` is Joel's casting (his assessment's day). */
+export function seedOrthotics(castingDay: string): DemoOrthotic[] {
+  return ORTHOTICS.map((o, i) => {
+    const recordedAt = o.daysAgo === null ? ukTime(castingDay, 12, 30) : ukTime(daysFrom(-28), 9, 20);
+    return {
+      id: orthoticId(i + 1),
+      patientId: PATIENTS.joelBrannock,
+      teamId: TEAMS.lowerLimb,
+      name: o.name,
+      madeOn: o.daysAgo === null ? castingDay : daysFrom(-o.daysAgo),
+      status: o.status,
+      createdByUserId: LOWER_LIMB_ADMIN.id,
+      createdAtUtc: recordedAt,
+      updatedAtUtc: recordedAt,
+    };
+  });
+}

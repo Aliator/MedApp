@@ -201,6 +201,7 @@ const FIELD_NAMES: Record<string, string> = {
   firstName: 'first name',
   lastName: 'last name',
   email: 'email',
+  customOrthotics: 'custom orthotics',
   dateOfBirth: 'date of birth',
   dateOfBirthFrom: 'born from',
   dateOfBirthTo: 'born to',

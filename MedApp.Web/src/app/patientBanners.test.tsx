@@ -21,6 +21,7 @@ const pathwayId = '0000000b-0000-4000-8000-000000000002';
 const referralId = '0000000b-0000-4000-8000-000000000003';
 const specimenId = '0000000b-0000-4000-8000-000000000005';
 const resultId = '0000000b-0000-4000-8000-000000000006';
+const orthoticId = '0000000b-0000-4000-8000-000000000008';
 // A synthetic patient and test NHS number (the 999 range is never issued to real patients).
 const patient = {
   id: patientId,
@@ -125,6 +126,7 @@ const PAGES: Record<string, string> = {
   '/patients/$id/edit': `/patients/${patientId}/edit`,
   '/patients/$id/export': `/patients/${patientId}/export`,
   '/patients/$id/pathways': `/patients/${patientId}/pathways`,
+  '/patients/$id/orthotics/$orthoticId': `/patients/${patientId}/orthotics/${orthoticId}`,
   '/pathways/$id/edit': `/pathways/${pathwayId}/edit`,
   '/pathways/new': `/pathways/new?patientId=${patientId}`,
   '/referrals/$id/edit': `/referrals/${referralId}/edit`,
@@ -156,6 +158,8 @@ function answerApi() {
     if (pathname === `/api/referrals/${referralId}`) return json(referral);
     if (pathname === `/api/specimens/${specimenId}`) return json(specimen);
     if (pathname === `/api/results/${resultId}`) return json(result);
+    if (pathname === `/api/patients/${patientId}/orthotics/${orthoticId}`)
+      return json({id: orthoticId, patientId, name: 'Synthetic insole', madeOn: '2026-11-02', status: 'InUse', teamName: 'Lower limb biomechanics'});
     if (pathname === '/api/teams') return json([]);
     if (pathname === '/api/referrals/awaiting-triage/count') return json({count: 0, inYourTeams: false});
     if (pathname === '/api/demographics/status') return json({isAvailable: false, source: null});

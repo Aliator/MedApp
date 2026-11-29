@@ -13874,6 +13874,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/{id}/orthotics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrthoticResponse"][];
+                        "application/json": components["schemas"]["OrthoticResponse"][];
+                        "text/json": components["schemas"]["OrthoticResponse"][];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RecordOrthoticRequest"];
+                    "text/json": components["schemas"]["RecordOrthoticRequest"];
+                    "application/*+json": components["schemas"]["RecordOrthoticRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrthoticResponse"];
+                        "application/json": components["schemas"]["OrthoticResponse"];
+                        "text/json": components["schemas"]["OrthoticResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{id}/orthotics/{orthoticId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    orthoticId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrthoticResponse"];
+                        "application/json": components["schemas"]["OrthoticResponse"];
+                        "text/json": components["schemas"]["OrthoticResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patients/{id}/timeline": {
         parameters: {
             query?: never;
@@ -22823,6 +22986,20 @@ export interface components {
             deletionDetail?: string | null;
             isAboutAnotherPatient?: boolean;
         };
+        ExportedOrthoticResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string | null;
+            /** Format: date */
+            madeOn?: string;
+            status?: string | null;
+            teamName?: string | null;
+            recordedBy?: string | null;
+            /** Format: date-time */
+            recordedAtUtc?: string;
+            /** Format: date-time */
+            updatedAtUtc?: string;
+        };
         ExportedPathwayResponse: {
             /** Format: uuid */
             id?: string;
@@ -23939,6 +24116,24 @@ export interface components {
             /** Format: int32 */
             unreadCount?: number;
         };
+        OrthoticResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            patientId?: string;
+            name?: string | null;
+            /** Format: date */
+            madeOn?: string;
+            status?: string | null;
+            /** Format: uuid */
+            teamId?: string;
+            teamName?: string | null;
+            createdByUsername?: string | null;
+            /** Format: date-time */
+            createdAtUtc?: string;
+            /** Format: date-time */
+            updatedAtUtc?: string;
+        };
         OtherTeamPathwaySummaryResponse: {
             teamName?: string | null;
             state?: string | null;
@@ -24110,6 +24305,7 @@ export interface components {
             results?: components["schemas"]["ExportedResultResponse"][] | null;
             mdtItems?: components["schemas"]["ExportedMdtItemResponse"][] | null;
             dataRequests?: components["schemas"]["ExportedDataRequestResponse"][] | null;
+            orthotics?: components["schemas"]["ExportedOrthoticResponse"][] | null;
         };
         OpenLabCaseRequest: {
             /** Format: uuid */
@@ -24760,6 +24956,14 @@ export interface components {
             sentOn?: string;
             /** Format: int32 */
             expectedVersion?: number;
+        };
+        RecordOrthoticRequest: {
+            name?: string | null;
+            /** Format: date */
+            madeOn?: string;
+            status?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
         };
         RecordPastAppointmentRequest: {
             /** Format: uuid */
