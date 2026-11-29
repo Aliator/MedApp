@@ -128,7 +128,8 @@ public sealed class DemoReferenceDataTests
     [TestCase("2026-11-19T09:40:00Z", "2026-11-19")]
     [TestCase("2026-11-16T07:00:00Z", "2026-11-13")]
     [TestCase("2026-11-14T11:00:00Z", "2026-11-13")]
-    public void Timeline_LastPast_IsOverBeforeNow_OnAWeekday(string now, string expected)
+    [TestCase("2026-12-25T16:30:00Z", "2026-12-24")]
+    public void Timeline_LastPast_IsOverBeforeNow_OnAnOpenDay(string now, string expected)
     {
         var timeline = new DemoTimeline(DateTime.Parse(now).ToUniversalTime());
 
@@ -136,6 +137,32 @@ public sealed class DemoReferenceDataTests
 
         UkTime.DateOf(visit).Should().Be(DateOnly.Parse(expected));
         visit.AddMinutes(15).Should().BeBefore(timeline.NowUtc);
+    }
+
+    [Test]
+    public void VisitTimes_TryTheTimeAskedFirst_ThenLaterThenEarlier_OnTheSameDay()
+    {
+        var start = DemoTimeline.At(Thursday.AddDays(-1), 11, 0);
+
+        var times = DemoReplay.VisitTimes(Now, start, 30, start.AddDays(-2)).ToList();
+
+        times.Take(3).Should().Equal(start, start.AddMinutes(15), start.AddMinutes(30));
+        times.IndexOf(start.AddMinutes(-15)).Should().BeGreaterThan(times.IndexOf(DemoTimeline.At(Thursday.AddDays(-1), 23, 0)));
+        times.Should().OnlyContain(at => UkTime.DateOf(at) == Thursday.AddDays(-1)).And.OnlyHaveUniqueItems();
+    }
+
+    [Test]
+    public void VisitTimes_KeepAPastVisitInThePast_AndOneAheadAhead_NeverBeforeItWasBooked()
+    {
+        var past = DemoTimeline.At(Thursday, 9, 0);
+        var ahead = DemoTimeline.At(Thursday, 10, 0);
+
+        DemoReplay.VisitTimes(Now, past, 15, past.AddDays(-1)).Skip(1)
+            .Should().NotBeEmpty().And.OnlyContain(at => at.AddMinutes(15) <= Now.AddMinutes(-10));
+        DemoReplay.VisitTimes(Now, ahead, 30, ahead.AddDays(-1))
+            .Should().NotBeEmpty().And.OnlyContain(at => at > Now);
+        DemoReplay.VisitTimes(Now, ahead, 30, ahead.AddMinutes(-10))
+            .Should().OnlyContain(at => at > ahead.AddMinutes(-10));
     }
 
     [Test]

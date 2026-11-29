@@ -110,7 +110,7 @@ public static class DemoStory
         await DoAsync(seed, ellis, Triage, t.Ago(14, 10, 10));
 
         var visit = DemoTimeline.At(t.WeekdayBack(10), 9, 30);
-        await VisitAsync(seed, ellis, Dermoscopy, nadia, visit, 30, ClinicRoom1, BookedFor(visit).AddDays(-1));
+        visit = await VisitAsync(seed, ellis, Dermoscopy, nadia, visit, 30, ClinicRoom1, BookedFor(visit).AddDays(-1));
         await StartAsync(seed, ellis, Dermoscopy, visit);
         await FinishAsync(seed, ellis, Dermoscopy, visit.AddMinutes(35), UncertainBiopsy);
 
@@ -141,12 +141,12 @@ public static class DemoStory
         await DoAsync(seed, priya, Triage, t.Ago(28, 9, 30));
 
         var first = DemoTimeline.At(t.WeekdayBack(20), 9, 0);
-        await VisitAsync(seed, priya, Dermoscopy, nadia, first, 30, ClinicRoom1, t.Ago(27, 12, 0));
+        first = await VisitAsync(seed, priya, Dermoscopy, nadia, first, 30, ClinicRoom1, t.Ago(27, 12, 0));
         await StartAsync(seed, priya, Dermoscopy, first);
         await FinishAsync(seed, priya, Dermoscopy, first.AddMinutes(35), UncertainBiopsy);
 
         var biopsy = DemoTimeline.At(t.WeekdayBack(12), 11, 0);
-        await VisitAsync(seed, priya, TakeBiopsy, nadia, biopsy, 30, ClinicRoom1, t.Ago(18, 12, 0), attended: false);
+        biopsy = await VisitAsync(seed, priya, TakeBiopsy, nadia, biopsy, 30, ClinicRoom1, t.Ago(18, 12, 0), attended: false);
         await ConsentAsync(seed, priya, TakeBiopsy, AdultForm, biopsy.AddMinutes(-10));
         await StartAsync(seed, priya, TakeBiopsy, biopsy);
         var sample = await SampleAsync(seed, priya, TakeBiopsy, SkinBiopsy, SkinHistology, biopsy.AddMinutes(20), "Upper back, left of midline",
@@ -186,12 +186,12 @@ public static class DemoStory
 
         // Tom Hallworth works Tuesday to Thursday.
         var assessment = DemoTimeline.At(DemoTimeline.OnOrBefore(t.DaysFrom(-30), DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday), 10, 0);
-        await VisitAsync(seed, samuel, "Infection assessment", tom, assessment, 30, ClinicRoom1, t.Ago(38, 12, 0));
+        assessment = await VisitAsync(seed, samuel, "Infection assessment", tom, assessment, 30, ClinicRoom1, t.Ago(38, 12, 0));
         await StartAsync(seed, samuel, "Infection assessment", assessment);
         await FinishAsync(seed, samuel, "Infection assessment", assessment.AddMinutes(35), "Sample needed");
 
         var sampleVisit = DemoTimeline.At(DemoTimeline.OnOrBefore(t.DaysFrom(-13), DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday), 10, 15);
-        await VisitAsync(seed, samuel, "Take skin sample", tom, sampleVisit, 30, ClinicRoom1, assessment.AddDays(2).Date.AddHours(12), attended: false);
+        sampleVisit = await VisitAsync(seed, samuel, "Take skin sample", tom, sampleVisit, 30, ClinicRoom1, assessment.AddDays(2).Date.AddHours(12), attended: false);
         await StartAsync(seed, samuel, "Take skin sample", sampleVisit);
         var sample = await SampleAsync(seed, samuel, "Take skin sample", SkinScraping, FungalScraping, sampleVisit.AddMinutes(15), "Both hands", null);
         await AttendedAsync(seed, samuel, "Take skin sample", sampleVisit.AddMinutes(31));
@@ -246,7 +246,7 @@ public static class DemoStory
         await DoAsync(seed, ilona, Triage, t.Ago(45, 9, 30));
 
         var assessment = DemoTimeline.At(t.WeekdayBack(30), 10, 0);
-        await VisitAsync(seed, ilona, "Skin assessment", nadia, assessment, 30, ClinicRoom1, t.Ago(43, 12, 0));
+        assessment = await VisitAsync(seed, ilona, "Skin assessment", nadia, assessment, 30, ClinicRoom1, t.Ago(43, 12, 0));
         await StartAsync(seed, ilona, "Skin assessment", assessment);
         await FinishAsync(seed, ilona, "Skin assessment", assessment.AddMinutes(35), "Blood tests needed");
 
@@ -256,7 +256,7 @@ public static class DemoStory
         if (firstDay >= secondDay)
             firstDay = DemoTimeline.OnOrBefore(secondDay.AddDays(-1), DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday);
         var firstVisit = DemoTimeline.At(firstDay, 9, 45);
-        await VisitAsync(seed, ilona, "Take bloods", nadia, firstVisit, 15, ClinicRoom1, firstVisit.AddDays(-3).Date.AddHours(12), attended: false);
+        firstVisit = await VisitAsync(seed, ilona, "Take bloods", nadia, firstVisit, 15, ClinicRoom1, firstVisit.AddDays(-3).Date.AddHours(12), attended: false);
         await StartAsync(seed, ilona, "Take bloods", firstVisit);
         var first = await SampleAsync(seed, ilona, "Take bloods", BloodSample, FullBloodCount, firstVisit.AddMinutes(10), null, null);
         await AttendedAsync(seed, ilona, "Take bloods", firstVisit.AddMinutes(16));
@@ -267,7 +267,7 @@ public static class DemoStory
             DemoPeople.Aldous.Actor), "reject a sample");
 
         var secondVisit = DemoTimeline.At(secondDay, 10, 45);
-        await VisitAsync(seed, ilona, "Take bloods", nadia, secondVisit, 15, ClinicRoom1, rejectedAt.AddMinutes(10));
+        secondVisit = await VisitAsync(seed, ilona, "Take bloods", nadia, secondVisit, 15, ClinicRoom1, rejectedAt.AddMinutes(10));
         var second = await SampleAsync(seed, ilona, "Take bloods", BloodSample, FullBloodCount, secondVisit.AddMinutes(15), null,
             "Repeat sample: the first was insufficient.");
         await SendSampleAsync(seed, second.Id, secondVisit.AddMinutes(135), nadia);
@@ -312,12 +312,12 @@ public static class DemoStory
         await DoAsync(seed, harriet, Triage, t.Ago(40, 9, 30));
 
         var first = DemoTimeline.At(t.WeekdayBack(36), 10, 0);
-        await VisitAsync(seed, harriet, Dermoscopy, nadia, first, 30, ClinicRoom1, t.Ago(39, 12, 0));
+        first = await VisitAsync(seed, harriet, Dermoscopy, nadia, first, 30, ClinicRoom1, t.Ago(39, 12, 0));
         await StartAsync(seed, harriet, Dermoscopy, first);
         await FinishAsync(seed, harriet, Dermoscopy, first.AddMinutes(35), UncertainBiopsy);
 
         var biopsy = DemoTimeline.At(t.WeekdayBack(28), 11, 30);
-        await VisitAsync(seed, harriet, TakeBiopsy, nadia, biopsy, 30, ProcedureRoom, first.AddDays(2).Date.AddHours(12), attended: false);
+        biopsy = await VisitAsync(seed, harriet, TakeBiopsy, nadia, biopsy, 30, ProcedureRoom, first.AddDays(2).Date.AddHours(12), attended: false);
         await ConsentAsync(seed, harriet, TakeBiopsy, AdultForm, biopsy.AddMinutes(-10));
         await StartAsync(seed, harriet, TakeBiopsy, biopsy);
         var sample = await SampleAsync(seed, harriet, TakeBiopsy, SkinBiopsy, SkinHistology, biopsy.AddMinutes(20), "Left temple", null);
@@ -354,7 +354,7 @@ public static class DemoStory
 
         // Her results visit this morning: the outcome recorded, so Refer to hospital is current, waiting for the letter.
         var results = t.LastPast(9, 30, 20);
-        await VisitAsync(seed, harriet, HistologyResult, nadia, results, 20, ClinicRoom1, t.Ago(8, 12, 0), attended: false);
+        results = await VisitAsync(seed, harriet, HistologyResult, nadia, results, 20, ClinicRoom1, t.Ago(8, 12, 0), attended: false);
         await StartAsync(seed, harriet, HistologyResult, results);
         await AttendedAsync(seed, harriet, HistologyResult, results.AddMinutes(21));
         await FinishAsync(seed, harriet, HistologyResult, results.AddMinutes(25), "Low-risk BCC");
@@ -373,7 +373,7 @@ public static class DemoStory
         seed.Tour["branchToChoose"] = felix.Id;
         await DoAsync(seed, felix, Triage, t.Ago(6, 9, 30));
         var visit = DemoTimeline.At(t.WeekdayBack(1), 14, 0);
-        await VisitAsync(seed, felix, Dermoscopy, nadia, visit, 30, ClinicRoom1, t.Ago(5, 12, 0));
+        visit = await VisitAsync(seed, felix, Dermoscopy, nadia, visit, 30, ClinicRoom1, t.Ago(5, 12, 0));
         await StartAsync(seed, felix, Dermoscopy, visit);
 
         var consult = await seed.Send(visit.AddMinutes(150), nadia, new RequestConsultCommand(felix.Id, Team.LabId,
@@ -397,7 +397,7 @@ public static class DemoStory
         await DoAsync(seed, aisha, Triage, t.Ago(20, 9, 30));
 
         var check = DemoTimeline.At(t.WeekdayBack(9), 10, 0);
-        await VisitAsync(seed, aisha, Dermoscopy, nadia, check, 30, ClinicRoom1, t.Ago(18, 12, 0));
+        check = await VisitAsync(seed, aisha, Dermoscopy, nadia, check, 30, ClinicRoom1, t.Ago(18, 12, 0));
         await StartAsync(seed, aisha, Dermoscopy, check);
         await FinishAsync(seed, aisha, Dermoscopy, check.AddMinutes(35), UncertainBiopsy);
         var branch = aisha.Latest.AddableBranches.Single(b => b.Name == "Biopsy another lesion");
@@ -407,7 +407,7 @@ public static class DemoStory
         // The second lesion's biopsy, then its sample to the lab, too small to test.
         var secondDay = t.WeekdayBack(7) > DateOnly.FromDateTime(check) ? t.WeekdayBack(7) : NextWeekday(DateOnly.FromDateTime(check));
         var second = DemoTimeline.At(secondDay, 9, 30);
-        await VisitAsync(seed, aisha, TakeBiopsy, nadia, second, 30, ProcedureRoom, check.AddMinutes(70), branch: true, attended: false);
+        second = await VisitAsync(seed, aisha, TakeBiopsy, nadia, second, 30, ProcedureRoom, check.AddMinutes(70), branch: true, attended: false);
         await ConsentAsync(seed, aisha, TakeBiopsy, AdultForm, second.AddMinutes(-10), branch: true);
         await StartAsync(seed, aisha, TakeBiopsy, second, branch: true);
         var sample = await SampleAsync(seed, aisha, TakeBiopsy, SkinBiopsy, SkinHistology, second.AddMinutes(10), "Left shin, lower lesion", null, branch: true);
@@ -425,7 +425,7 @@ public static class DemoStory
         var main = DemoTimeline.At(t.WeekdayBack(2), 10, 0);
         if (main <= second.AddMinutes(30))
             main = DemoTimeline.At(NextWeekday(secondDay), 10, 0);
-        await VisitAsync(seed, aisha, TakeBiopsy, nadia, main, 30, ProcedureRoom, check.AddMinutes(75), attended: false);
+        main = await VisitAsync(seed, aisha, TakeBiopsy, nadia, main, 30, ProcedureRoom, check.AddMinutes(75), attended: false);
         await ConsentAsync(seed, aisha, TakeBiopsy, AdultForm, main.AddMinutes(-10));
         await StartAsync(seed, aisha, TakeBiopsy, main);
         await AttendedAsync(seed, aisha, TakeBiopsy, main.AddMinutes(31));
@@ -446,12 +446,12 @@ public static class DemoStory
         await DoAsync(seed, callum, Triage, t.Ago(21, 9, 30));
 
         var check = DemoTimeline.At(t.WeekdayBack(16), 11, 0);
-        await VisitAsync(seed, callum, Dermoscopy, nadia, check, 30, ClinicRoom1, t.Ago(20, 12, 0));
+        check = await VisitAsync(seed, callum, Dermoscopy, nadia, check, 30, ClinicRoom1, t.Ago(20, 12, 0));
         await StartAsync(seed, callum, Dermoscopy, check);
         await FinishAsync(seed, callum, Dermoscopy, check.AddMinutes(35), UncertainBiopsy);
 
         var biopsy = DemoTimeline.At(t.WeekdayBack(10), 14, 0);
-        await VisitAsync(seed, callum, TakeBiopsy, nadia, biopsy, 30, ProcedureRoom, check.AddMinutes(60), attended: false);
+        biopsy = await VisitAsync(seed, callum, TakeBiopsy, nadia, biopsy, 30, ProcedureRoom, check.AddMinutes(60), attended: false);
         await ConsentAsync(seed, callum, TakeBiopsy, AdultForm, biopsy.AddMinutes(-10));
         await StartAsync(seed, callum, TakeBiopsy, biopsy);
         var sample = await SampleAsync(seed, callum, TakeBiopsy, SkinBiopsy, SkinHistology, biopsy.AddMinutes(20), "Back of the right hand", null);
@@ -480,7 +480,7 @@ public static class DemoStory
         seed.Tour["photosToTake"] = nora.Id;
         await DoAsync(seed, nora, Triage, t.Ago(12, 9, 30));
         var check = DemoTimeline.At(t.WeekdayBack(6), 11, 0);
-        await VisitAsync(seed, nora, Dermoscopy, nadia, check, 30, ClinicRoom1, t.Ago(11, 12, 0));
+        check = await VisitAsync(seed, nora, Dermoscopy, nadia, check, 30, ClinicRoom1, t.Ago(11, 12, 0));
         await StartAsync(seed, nora, Dermoscopy, check);
         await FinishAsync(seed, nora, Dermoscopy, check.AddMinutes(35), "Uncertain: monitor");
         seed.Stories[NoraFennick] = nora;
@@ -507,7 +507,7 @@ public static class DemoStory
             .SetProperty(x => x.NeedsConsent, true), seed.Ct));
 
         var visit = DemoTimeline.At(t.WeekdayBack(1), 15, 0);
-        await VisitAsync(seed, leah, Triage, nadia, visit, 30, ClinicRoom1, t.Ago(3, 9, 30), attended: false);
+        visit = await VisitAsync(seed, leah, Triage, nadia, visit, 30, ClinicRoom1, t.Ago(3, 9, 30), attended: false);
         await StartAsync(seed, leah, Triage, visit);
         var sample = await SampleAsync(seed, leah, Triage, SkinScraping, ScrapingMicroscopy, visit.AddMinutes(20), "Left forearm", null);
         await AttendedAsync(seed, leah, Triage, visit.AddMinutes(31));
@@ -530,12 +530,12 @@ public static class DemoStory
         seed.Tour["scrapingToSend"] = ilona.Id;
         await DoAsync(seed, ilona, Triage, t.Ago(20, 10, 0));
         var assessment = DemoTimeline.At(t.WeekdayBack(10), 11, 0);
-        await VisitAsync(seed, ilona, "Infection assessment", nadia, assessment, 30, ClinicRoom1, t.Ago(18, 12, 0));
+        assessment = await VisitAsync(seed, ilona, "Infection assessment", nadia, assessment, 30, ClinicRoom1, t.Ago(18, 12, 0));
         await StartAsync(seed, ilona, "Infection assessment", assessment);
         await FinishAsync(seed, ilona, "Infection assessment", assessment.AddMinutes(35), "Sample needed");
 
         var visit = t.LastPast(9, 0, 15);
-        await VisitAsync(seed, ilona, "Take skin sample", nadia, visit, 15, ClinicRoom1, visit.AddHours(-21));
+        visit = await VisitAsync(seed, ilona, "Take skin sample", nadia, visit, 15, ClinicRoom1, visit.AddHours(-21));
         await StartAsync(seed, ilona, "Take skin sample", visit);
         var sample = await SampleAsync(seed, ilona, "Take skin sample", SkinScraping, FungalScraping, visit.AddMinutes(10), "Right elbow", null);
         seed.Tour["specimenToSend"] = sample.Id;
