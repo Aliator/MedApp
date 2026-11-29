@@ -13,7 +13,7 @@ import {SampleText} from '../SampleText';
 import {TOUR, TOUR_PARTS} from '../tour';
 import {COACH_MARKS, type CoachMark} from './coachMarks';
 import {coachPosition, endCoachTour, setCoachPosition, subscribeCoach, type CoachPosition} from './coachState';
-import {COACH_CARD_ATTRIBUTE, findClickable, findTarget, isShown} from './findTarget';
+import {COACH_CARD_ATTRIBUTE, findClickable, isShown, locate, sideNavOf} from './findTarget';
 import type {TourHost} from './tourHost';
 
 export const COACH_TARGET_ATTRIBUTE = 'data-coach-target';
@@ -51,11 +51,20 @@ export function previousPosition({step, mark}: CoachPosition): CoachPosition | n
   return step > 0 ? {step: step - 1, mark: marksFor(step - 1).length - 1} : null;
 }
 
-export function placeCard(target: DOMRect | null, card: {width: number; height: number}, view: {width: number; height: number}) {
+/**
+ * Where the card goes: right of what it points at if it fits, else below, above or left of it, else the bottom corner.
+ * For something in the side nav (`navRight`, the nav's right edge), right of the whole nav (and of a menu open beside
+ * it), level with the target, so it never covers the nav; where that doesn't fit (a phone's drawer), as for the rest.
+ */
+export function placeCard(target: DOMRect | null, card: {width: number; height: number}, view: {width: number; height: number}, navRight?: number) {
   const clamp = (value: number, size: number, room: number) => Math.min(Math.max(value, EDGE), Math.max(EDGE, room - size - EDGE));
   if (!target) return {left: view.width - card.width - EDGE * 2, top: view.height - card.height - EDGE * 2};
   const middleTop = target.top + target.height / 2 - card.height / 2;
   const middleLeft = target.left + target.width / 2 - card.width / 2;
+  if (navRight !== undefined) {
+    const besideNav = Math.max(navRight, target.right) + GAP;
+    if (besideNav + card.width + EDGE <= view.width) return {left: besideNav, top: clamp(middleTop, card.height, view.height)};
+  }
   if (target.right + GAP + card.width + EDGE <= view.width) return {left: target.right + GAP, top: clamp(middleTop, card.height, view.height)};
   if (target.bottom + GAP + card.height + EDGE <= view.height) return {left: clamp(middleLeft, card.width, view.width), top: target.bottom + GAP};
   if (target.top - GAP - card.height >= EDGE) return {left: clamp(middleLeft, card.width, view.width), top: target.top - GAP - card.height};
@@ -103,6 +112,9 @@ function CoachRun({position, host: tour}: {position: CoachPosition; host: TourHo
   const page = tour.usePage(tourPage);
 
   const [target, setTarget] = useState<HTMLElement | null>(null);
+  // What Do It for Me clicks: the target's own control (a side nav item's link, not the row it highlights), as found
+  // with it. Not looked for again on the click: by then a menu holding it may have closed, and another match be first.
+  const control = useRef<HTMLElement | null>(null);
   const [search, setSearch] = useState(0);
   const [searched, setSearched] = useState(-1);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -128,9 +140,11 @@ function CoachRun({position, host: tour}: {position: CoachPosition; host: TourHo
     if (isSwitching || !mark.target) return;
     let tries = 0;
     const timer = window.setInterval(() => {
-      const found = findTarget(mark.target!) as HTMLElement | null;
-      if (found) {
+      const located = locate(mark.target!);
+      if (located) {
+        const found = located.highlight as HTMLElement;
         window.clearInterval(timer);
+        control.current = located.control;
         setTarget(found);
         setSearched(search);
         if (found.getBoundingClientRect().bottom > window.innerHeight || found.getBoundingClientRect().top < 0)
@@ -169,7 +183,8 @@ function CoachRun({position, host: tour}: {position: CoachPosition; host: TourHo
       const element = card.current;
       if (element) {
         const box = element.getBoundingClientRect();
-        const {left, top} = placeCard(target?.getBoundingClientRect() ?? null, {width: box.width, height: box.height}, {width: window.innerWidth, height: window.innerHeight});
+        const navRight = target ? sideNavOf(target)?.getBoundingClientRect().right : undefined;
+        const {left, top} = placeCard(target?.getBoundingClientRect() ?? null, {width: box.width, height: box.height}, {width: window.innerWidth, height: window.innerHeight}, navRight);
         const x = `${Math.round(left)}px`;
         const y = `${Math.round(top)}px`;
         if (element.style.left !== x) element.style.left = x;
@@ -188,7 +203,7 @@ function CoachRun({position, host: tour}: {position: CoachPosition; host: TourHo
 
   const go = (next: CoachPosition | null) => (next ? setCoachPosition(next) : endCoachTour());
   const doIt = () => {
-    target?.click();
+    (control.current ?? target)?.click();
     go(nextPosition(position));
   };
 

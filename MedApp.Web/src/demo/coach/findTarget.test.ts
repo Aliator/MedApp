@@ -1,4 +1,8 @@
-import {findClickable, findTarget, nameOf} from './findTarget';
+import {findClickable, findTarget, nameOf, sideNavOf} from './findTarget';
+
+/** A side nav row as Astryx draws one with a menu: the row round its link and its menu button, the menu inside it. */
+const NAV_ROW =
+  '<nav class="astryx-side-nav"><div class="astryx-side-nav-item" id="row"><a href="/patients">Patients</a><span><button aria-label="Patients options"></button><div role="menu"><div role="menuitem">Pin</div></div></span></div></nav>';
 
 function page(html: string) {
   document.body.innerHTML = html;
@@ -50,6 +54,35 @@ describe('findTarget', () => {
     page('<div class="astryx-section" id="s"><h2>Consent</h2></div><div id="f"><label>Who</label><button>Choose</button></div>');
     expect(findTarget({name: 'Consent', kind: 'heading', area: true})).toHaveAttribute('id', 's');
     expect(findTarget({name: 'Who', kind: 'field'})).toHaveAttribute('id', 'f');
+  });
+
+  it('highlights a side nav item’s whole row (icon, label and menu button), but clicks its own link', () => {
+    page(NAV_ROW);
+    expect(findTarget({name: 'Patients', kind: 'link', inNav: true})).toHaveAttribute('id', 'row');
+    expect(findClickable({name: 'Patients', kind: 'link', inNav: true})).toHaveAttribute('href', '/patients');
+  });
+
+  it('highlights the whole row of a nav item found by CSS too, and clicks its own button', () => {
+    page('<nav class="astryx-side-nav"><div class="astryx-side-nav-item" id="row"><button data-notepad-toggle>Notepad</button><span><button aria-label="Notepad options"></button></span></div></nav>');
+    expect(findTarget({css: '[data-notepad-toggle]'})).toHaveAttribute('id', 'row');
+    expect(findClickable({css: '[data-notepad-toggle]'})).toHaveAttribute('data-notepad-toggle');
+  });
+
+  it('leaves a nav row’s menu button, the items of its menu, and a row that is its own link as they are', () => {
+    page(`${NAV_ROW}<nav class="astryx-side-nav"><a class="astryx-side-nav-item" id="account" href="/account">a.user</a></nav>`);
+    expect(findTarget({name: 'Patients options', kind: 'button', inNav: true})).toHaveAttribute('aria-label', 'Patients options');
+    expect(findTarget({name: 'Pin', kind: 'menuitem'})).toHaveAttribute('role', 'menuitem');
+    expect(findTarget({name: 'a.user', kind: 'link', inNav: true})).toHaveAttribute('id', 'account');
+  });
+
+  it('knows the side nav (or a phone’s drawer) a target is in, and nothing else counts', () => {
+    page(
+      '<nav class="astryx-side-nav" id="side"><a>Patients</a></nav><dialog class="astryx-mobile-nav" open><nav id="drawer"><a>Pathways</a></nav></dialog><nav id="crumbs"><a>Home</a></nav>',
+    );
+    const [patients, pathways, home] = document.querySelectorAll('a');
+    expect(sideNavOf(patients)).toHaveAttribute('id', 'side');
+    expect(sideNavOf(pathways)).toHaveAttribute('id', 'drawer');
+    expect(sideNavOf(home)).toBeNull();
   });
 
   it('finds by CSS', () => {
