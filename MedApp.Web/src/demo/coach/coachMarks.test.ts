@@ -1,6 +1,6 @@
 import {TOUR} from '../tour';
 import {COACH_MARKS} from './coachMarks';
-import {marksFor, nextPosition, pageForMark, placeCard, previousPosition} from './CoachTour';
+import {marksFor, nextPosition, pageForMark, placeCard, placeWithoutTarget, previousPosition} from './CoachTour';
 
 describe('COACH_MARKS', () => {
   it('has highlights for every step of the tour, and none for a step that is gone', () => {
@@ -73,5 +73,22 @@ describe('placeCard', () => {
     const row = rect(8, 300, 304, 40);
     expect(placeCard(row, card, phone, 320)).toEqual(placeCard(row, card, phone));
     expect(placeCard(row, card, phone, 320)).toMatchObject({top: 356});
+  });
+});
+
+describe('placeWithoutTarget', () => {
+  const view = {width: 1000, height: 800};
+  const card = {width: 300, height: 200};
+
+  it('keeps the card where the last one was while the next page’s target loads, not in the corner', () => {
+    expect(placeWithoutTarget({left: 276, top: 220}, card, view)).toEqual({left: 276, top: 220});
+  });
+
+  it('keeps it inside the window when the new card is bigger or the window smaller', () => {
+    expect(placeWithoutTarget({left: 900, top: 700}, card, view)).toEqual({left: 688, top: 588});
+  });
+
+  it('uses the bottom corner when no card has been placed yet', () => {
+    expect(placeWithoutTarget(null, card, view)).toEqual(placeCard(null, card, view));
   });
 });
