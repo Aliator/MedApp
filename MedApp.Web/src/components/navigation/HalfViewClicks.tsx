@@ -106,13 +106,14 @@ export function HalfViewClicks() {
         views.open(href);
         return;
       }
+      if (side === 'right' && inRight) {
+        // Shift in the half view: the other half, the left (a link to the left's own page too, not the half view's).
+        void router.navigate({href});
+        return;
+      }
       if (pathOf(href) === pathOf(withoutBase(router.state.location.pathname, basepath))) {
         // Already on the left: what a plain click does (the link's own handlers, or the browser's).
         element?.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, button: 0}));
-        return;
-      }
-      if (side === 'right' && inRight) {
-        void router.navigate({href});
         return;
       }
       if (side === 'right') views.open(href);

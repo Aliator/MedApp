@@ -200,6 +200,18 @@ describe('HalfViewClicks', () => {
     expect(halfViews.openOnLeft).not.toHaveBeenCalled();
   });
 
+  it('opens a link to the left’s own page Shift-clicked in the half view on the left, not in the half view as well', async () => {
+    const right = rightHalf(<Link href="/patients?page=2">Next page</Link>, '/admin/audit');
+    const {user, halfViews, router} = renderLinks(right.element, {openPath: '/admin/audit', path: '/patients'});
+
+    await shiftClick(user, await screen.findByRole('link', {name: 'Next page'}));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({page: 2}));
+    expect(router.state.location.pathname).toBe('/patients');
+    expect(right.router.state.location.pathname).toBe('/admin/audit');
+    expect(halfViews.open).not.toHaveBeenCalled();
+  });
+
   it('opens a link Ctrl-clicked in the half view on the left, the left’s page moving to the right', async () => {
     const right = rightHalf(<Link href="/tasks">My Worklist</Link>, '/admin/audit');
     const {user, halfViews, router} = renderLinks(right.element, {openPath: '/admin/audit', path: '/patients'});
