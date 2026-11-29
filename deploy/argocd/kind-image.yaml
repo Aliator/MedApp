@@ -1,5 +1,5 @@
 # The image the kind environment runs: written by the Publish workflow, only on the env/kind branch.
 image:
   repository: ghcr.io/aliator/medapp-api
-  tag: fcba0f4629c9bf9952b709f0a1792598fd89fb64
+  tag: 2cbf5d86f151821e70f6d5e87a4e7f4205ff86fc
   pullPolicy: IfNotPresent

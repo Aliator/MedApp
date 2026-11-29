@@ -1,6 +1,7 @@
 import {screen, waitFor, within} from '@testing-library/react';
 import {FULL_DEMO_VERSION, fullDemoReady, resetFullDemoForTests} from '../test/fullDemo';
 import {isDisabled, json, mockFetch, renderWithApp, staffUser} from '../test/render';
+import {lightDemoUrl} from '../demo/otherDemo';
 import {FullDemoLoginPage} from './FullDemoLoginPage';
 import {startAgain} from './FullDemoProgress';
 import {setStartupStateForTests} from './startup';
@@ -69,5 +70,29 @@ describe('FullDemoLoginPage', () => {
     await user.click(screen.getByRole('button', {name: 'Try Again'}));
     expect(reload).toHaveBeenCalled();
     expect(isDisabled(screen.getByRole('button', {name: 'Reset the Demo'}))).toBe(false);
+  });
+
+  it('links back to the light demo, a folder up, with a full load, even while it starts', async () => {
+    setStartupStateForTests({phase: 'starting', progress: null, version: FULL_DEMO_VERSION, size: null});
+    const {user, router} = renderWithApp(<FullDemoLoginPage />, {path: '/login'});
+
+    const link = await screen.findByRole('link', {name: 'Switch to the Light Demo'});
+    expect(link).toHaveAttribute('href', lightDemoUrl());
+    expect(link).toHaveAttribute('href', import.meta.env.BASE_URL);
+    expect(link).toHaveAttribute('target', '_self');
+    expect(isDisabled(link)).toBe(false);
+    expect(screen.getByText(/The light demo opens quickly: a simpler MedApp/)).toBeInTheDocument();
+    // Left to the browser, for a full load: the router doesn't take it as one of this app's pages. (Stopped here, after
+    // the app's handlers, as jsdom can't load another page.)
+    let leftToBrowser = false;
+    const stop = (event: MouseEvent) => {
+      leftToBrowser = !event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener('click', stop);
+    await user.click(link);
+    window.removeEventListener('click', stop);
+    expect(leftToBrowser).toBe(true);
+    expect(router.state.location.pathname).toBe('/login');
   });
 });

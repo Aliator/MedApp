@@ -146,6 +146,7 @@ import {
   RiFlowChart,
   RiLock2Line,
   RiDashboard3Line,
+  RiExchangeLine,
 } from '@remixicon/react';
 
 /**
@@ -377,4 +378,6 @@ export const AppIcon = {
   DataRequests: remix(RiFileUserLine),
   /** Recording that a data request's requester's identity was checked. */
   IdentityCheck: remix(RiIdCardLine),
+  /** Going from one demo on GitHub Pages to the other (the light and full demos' login pages). */
+  SwitchDemo: remix(RiExchangeLine),
 } as const satisfies Record<string, IconType>;
