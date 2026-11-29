@@ -791,13 +791,21 @@ describe('CalendarPage', {timeout: 30_000}, () => {
     expect(screen.queryByRole('link', {name: 'MDT'})).not.toBeInTheDocument();
   });
 
-  it("has no New at all for someone who can't book, on a calendar they can't change", async () => {
-    renderPage({user: userWithRoles('test-lab', 'Lab'), search: {staff: STAFF_OTHER.userId}, calendar: {canEdit: false}});
+  it("has no New at all for someone who can't book or arrange meetings, on a calendar they can't change", async () => {
+    const lab = userWithRoles('test-lab', 'Lab');
+    renderPage({user: {...lab, permissions: lab.permissions.filter((p) => p !== 'ArrangeMeetings')}, search: {staff: STAFF_OTHER.userId}, calendar: {canEdit: false}});
 
     expect(await screen.findByRole('group', {name: /^b.staff's calendar,/})).toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'New'})).not.toBeInTheDocument();
     // Anyone sees a team's calendar (MC11).
     expect(screen.getByRole('radio', {name: 'Team'})).toBeInTheDocument();
+  });
+
+  it("offers lab staff only New Meeting under New, on a calendar they can't change", async () => {
+    const {user} = renderPage({user: userWithRoles('test-lab', 'Lab'), search: {staff: STAFF_OTHER.userId}, calendar: {canEdit: false}});
+
+    await user.click(await screen.findByRole('button', {name: 'New'}));
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['New Meeting']);
   });
 
   it('offers admins a new meeting, with the person whose calendar it is', async () => {

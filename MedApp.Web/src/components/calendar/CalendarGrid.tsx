@@ -159,43 +159,69 @@ const onClosedDay = (item: CalendarGridItem): CalendarGridItem => ({...item, isF
 /** What a day that isn't a working day says at the top of its column: "Closed: Christmas Day", or "Not a working day". */
 export const notWorkingWords = (day: Pick<CalendarDay, 'closedDayName'>) => (day.closedDayName ? `Closed: ${day.closedDayName}` : 'Not a working day');
 
-/** Where an item sits in its column: rows from the top, and its share of the width beside items it overlaps. */
+/**
+ * Where an item sits in its column: rows from the top, where its part of the width starts (`from`, a share of the
+ * column), and its share of that part beside items it overlaps.
+ */
 interface PlacedItem {
   item: CalendarGridItem;
   top: number;
   height: number;
+  from: number;
   column: number;
   columns: number;
 }
 
-/** Items beside each other where they overlap: each cluster of overlapping items shares the width. */
-function placeItems(items: CalendarGridItem[], layout: ColumnLayout): PlacedItem[] {
+/**
+ * Where appointments, meetings and sessions that overlap blocked time start, as a share of the column. Blocks are the
+ * background (a clinic block holds the appointments booked into it), so they keep the column's width, their words
+ * in the part left showing, and what overlaps one sits over its end part, for its own time only.
+ */
+export const OVER_BLOCK_FROM = 0.5;
+
+type Spanned = {item: CalendarGridItem; start: number; end: number};
+
+/** Items beside each other where they overlap: each cluster of overlapping items shares the width from `fromOf(cluster)`. */
+function placeLanes(spans: Spanned[], layout: ColumnLayout, fromOf: (cluster: Spanned[]) => number): PlacedItem[] {
   const {span} = layout;
-  const sorted = [...items]
-    .map((item) => ({item, ...intervalOf(item.startUtc, item.endUtc)}))
-    .sort((a, b) => a.start - b.start || b.end - a.end);
+  const sorted = [...spans].sort((a, b) => a.start - b.start || b.end - a.end);
   const placed: PlacedItem[] = [];
-  let cluster: {placed: PlacedItem; end: number}[] = [];
+  let cluster: {placed: PlacedItem; spanned: Spanned}[] = [];
   let clusterEnd = -Infinity;
   const finish = () => {
     const columns = Math.max(0, ...cluster.map((c) => c.placed.column)) + 1;
-    for (const c of cluster) c.placed.columns = columns;
+    const from = cluster.length ? fromOf(cluster.map((c) => c.spanned)) : 0;
+    for (const c of cluster) Object.assign(c.placed, {columns, from});
     cluster = [];
   };
-  for (const {item, start, end} of sorted) {
+  for (const spanned of sorted) {
+    const {item, start, end} = spanned;
     if (start >= clusterEnd) finish();
-    const used = new Set(cluster.filter((c) => c.end > start).map((c) => c.placed.column));
+    const used = new Set(cluster.filter((c) => c.spanned.end > start).map((c) => c.placed.column));
     let column = 0;
     while (used.has(column)) column++;
     const top = Math.max(0, (start - layout.start) / span);
     const bottom = Math.min(1, (end - layout.start) / span);
-    const entry = {item, top, height: Math.max(bottom - top, 0), column, columns: 1};
+    const entry = {item, top, height: Math.max(bottom - top, 0), from: 0, column, columns: 1};
     placed.push(entry);
-    cluster.push({placed: entry, end});
+    cluster.push({placed: entry, spanned});
     clusterEnd = Math.max(clusterEnd, end);
   }
   finish();
   return placed;
+}
+
+/**
+ * Blocks share the column among themselves; appointments, meetings and sessions among themselves, over the end part
+ * of any block they overlap (`OVER_BLOCK_FROM`), so one short appointment in a three-hour clinic doesn't halve the
+ * clinic for its whole length. Blocks come first, so they're drawn under the rest.
+ */
+function placeItems(items: CalendarGridItem[], layout: ColumnLayout): PlacedItem[] {
+  const spans = items.map((item) => ({item, ...intervalOf(item.startUtc, item.endUtc)}));
+  const blocks = spans.filter((s) => s.item.kind === 'block');
+  const rest = spans.filter((s) => s.item.kind !== 'block');
+  const overlapsBlock = (s: Spanned) => blocks.some((b) => b.start < s.end && s.start < b.end);
+  return [...placeLanes(blocks, layout, () => 0), ...placeLanes(rest, layout, (cluster) => (cluster.some(overlapsBlock) ? OVER_BLOCK_FROM : 0))];
 }
 
 /** Ticks each minute, for `useNow`. */
@@ -1092,7 +1118,7 @@ function GridItem({
   onPointerMove: (event: PointerEvent) => void;
   onPointerUp: (event: PointerEvent) => void;
 }) {
-  const {item, top, height, column, columns} = placed;
+  const {item, top, height, from, column, columns} = placed;
   const fit = itemFit(height * rows);
   const lines = Math.max(1, Math.round(height * rows));
   // A faded item (a meeting its calendar's owner declined) is untinted, unstriped and behind the rest, with a dashed
@@ -1101,16 +1127,17 @@ function GridItem({
   const isTinted = item.kind !== 'block' && !isFaded;
   const isStriped = item.kind === 'block';
   const time = formatTimeRange(item.startUtc, item.endUtc);
-  // Its share of the column's width; a faded item takes only the end part of it (`FADED_SHARE`), as its time isn't
-  // busy: the rest shows the free slots under it, which can be selected there.
-  const share = 100 / columns;
+  // Its share of its part of the column's width (from `from`: the end part, over a block it overlaps); a faded item
+  // takes only the end part of its share (`FADED_SHARE`), as its time isn't busy: the rest shows the free slots under
+  // it, which can be selected there.
+  const share = ((1 - from) * 100) / columns;
   const width = isFaded ? share * FADED_SHARE : share;
   const style = {
     position: 'absolute' as const,
     top: `${top * 100}%`,
     // A hair shorter, so items one after another (10:00 to 10:30, then 10:30) don't run together.
     height: `calc(${height * 100}% - var(--spacing-0-5))`,
-    insetInlineStart: `calc(${(column + 1) * share - width}% + var(--spacing-0-5))`,
+    insetInlineStart: `calc(${from * 100 + (column + 1) * share - width}% + var(--spacing-0-5))`,
     inlineSize: `calc(${width}% - var(--spacing-1))`,
     zIndex: isTinted ? 2 : 1,
     // What its text shows depends on its own width (the grid's CSS: its start time alone when it's very narrow).
