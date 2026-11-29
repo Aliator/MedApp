@@ -196,7 +196,7 @@ describe('CalendarGrid', () => {
     expect(column('Monday 23 November, today')).toBeInTheDocument();
   });
 
-  it('puts items that overlap side by side', async () => {
+  it('puts an appointment over the end part of a block it overlaps, the block keeping the column’s width', async () => {
     atMondayMorning();
     const appointment = appointmentItem(testAppointment({date: MONDAY, start: '12:30', end: '13:00'}));
     const block = blockItem(testBlock(MONDAY, '12:00', '13:00', {overlapsAppointment: true}));
@@ -204,9 +204,35 @@ describe('CalendarGrid', () => {
 
     const blockCard = (await screen.findByRole('button', {name: /^Lunch, 12:00 to 13:00, overlaps an appointment/})).closest<HTMLElement>('[data-kind]')!;
     const appointmentCard = screen.getByRole('button', {name: /^Test Patient/}).closest<HTMLElement>('[data-kind]')!;
-    expect(blockCard.style.inlineSize).toBe('calc(50% - var(--spacing-1))');
+    expect(blockCard.style.inlineSize).toBe('calc(100% - var(--spacing-1))');
     expect(appointmentCard.style.insetInlineStart).toBe('calc(50% + var(--spacing-0-5))');
+    expect(appointmentCard.style.inlineSize).toBe('calc(50% - var(--spacing-1))');
     expect(blockCard.querySelector('svg')).not.toBeNull();
+  });
+
+  it('shares the end part between appointments that overlap each other over a block', async () => {
+    atMondayMorning();
+    const first = appointmentItem(testAppointment({id: 'a1', date: MONDAY, start: '09:00', end: '09:30', patientName: 'First Patient'}));
+    const second = appointmentItem(testAppointment({id: 'a2', date: MONDAY, start: '09:15', end: '09:45', patientName: 'Second Patient'}));
+    const clinic = blockItem(testBlock(MONDAY, '09:00', '12:00'));
+    renderGrid({items: [first, second, clinic]});
+
+    const card = async (name: RegExp) => (await screen.findByRole('button', {name})).closest<HTMLElement>('[data-kind]')!;
+    expect((await card(/^Lunch, 09:00 to 12:00/)).style.inlineSize).toBe('calc(100% - var(--spacing-1))');
+    expect((await card(/^First Patient/)).style.insetInlineStart).toBe('calc(50% + var(--spacing-0-5))');
+    expect((await card(/^Second Patient/)).style.insetInlineStart).toBe('calc(75% + var(--spacing-0-5))');
+    expect((await card(/^Second Patient/)).style.inlineSize).toBe('calc(25% - var(--spacing-1))');
+  });
+
+  it('still puts appointments that overlap each other side by side across the column, with no block under them', async () => {
+    atMondayMorning();
+    const first = appointmentItem(testAppointment({id: 'a1', date: MONDAY, start: '09:00', end: '09:30', patientName: 'First Patient'}));
+    const second = appointmentItem(testAppointment({id: 'a2', date: MONDAY, start: '09:15', end: '09:45', patientName: 'Second Patient'}));
+    renderGrid({items: [first, second]});
+
+    const card = async (name: RegExp) => (await screen.findByRole('button', {name})).closest<HTMLElement>('[data-kind]')!;
+    expect((await card(/^First Patient/)).style.insetInlineStart).toBe('calc(0% + var(--spacing-0-5))');
+    expect((await card(/^Second Patient/)).style.insetInlineStart).toBe('calc(50% + var(--spacing-0-5))');
   });
 
   it('selects 15 minutes with a click on free time', async () => {
