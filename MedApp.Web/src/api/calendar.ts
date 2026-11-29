@@ -353,8 +353,9 @@ export function useSaveWeekTemplate() {
 }
 
 /**
- * Arranging, changing and cancelling meetings (admins). The API refuses a past day (409), a time outside the working
- * day (400) and a clash on any attendee's calendar (409, naming who and what: "k.ashford has Lunch, 12:00 to 13:00.").
+ * Arranging meetings (`ArrangeMeetings`), and changing and cancelling them (their organiser only, whenever they are: a
+ * meeting is always editable). The API refuses a new meeting on a past day (409), a time outside the working day (400)
+ * and a clash on any attendee's calendar (409, naming who and what: "k.ashford has Lunch, 12:00 to 13:00.").
  * A change sends the meeting's `lastUpdated` from the copy it was made from (`expectedLastUpdated`), and the API refuses
  * it (409) if anyone has changed the meeting since; the calendars are then refreshed, so a retry starts from theirs.
  */
