@@ -12,13 +12,15 @@ import type {DemoAccount} from './backend';
 import {FullDemoProgress, useStartup} from './FullDemoProgress';
 import {FullDemoResetButton} from './FullDemoResetButton';
 import {useState} from 'react';
+import {lightDemoUrl} from '../demo/otherDemo';
 import {DEMO_PASSWORD, refreshFullDemo} from './session';
 
 /**
  * The full demo's login page (its build only): the people in the demo database (`db-version.json`'s `accounts`), the
  * four demo accounts first, then everyone else at the centre, shown at once; under them the download of MedApp
  * itself and its database, with the sign-in buttons disabled until the backend has started. Choosing someone signs in
- * through the real API (`POST api/auth/login`, any password) and goes in.
+ * through the real API (`POST api/auth/login`, any password) and goes in. Under them, Reset the Demo and Refresh App, and a
+ * link to the light demo (`otherDemo.ts`).
  */
 export function FullDemoLoginPage({redirectTo}: {redirectTo?: string}) {
   const login = useLogin(redirectTo);
@@ -85,6 +87,13 @@ export function FullDemoLoginPage({redirectTo}: {redirectTo?: string}) {
                 void refreshFullDemo('/login');
               }}
             />
+          </HStack>
+        </VStack>
+        <VStack gap={2} hAlign="stretch">
+          <Text type="supporting">The light demo opens quickly: a simpler MedApp, with a stand-in for its server in your browser.</Text>
+          <HStack gap={2} wrap="wrap">
+            {/* A full load (target="_self" keeps the router out of it): the light demo is a separate app. Fine while it starts. */}
+            <Button label="Switch to the Light Demo" variant="secondary" icon={<Icon icon={AppIcon.SwitchDemo} />} href={lightDemoUrl()} target="_self" />
           </HStack>
         </VStack>
       </VStack>
