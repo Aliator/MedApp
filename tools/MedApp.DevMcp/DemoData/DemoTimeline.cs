@@ -92,13 +92,14 @@ public sealed class DemoTimeline
     }
 
     /// <summary>
-    /// The latest weekday whose <paramref name="hour"/>:<paramref name="minute"/> plus <paramref name="minutes"/> is in the
-    /// past (today's, once it's over; else the last weekday's): a visit "this morning" that has happened.
+    /// The latest open day whose <paramref name="hour"/>:<paramref name="minute"/> plus <paramref name="minutes"/> is in the
+    /// past (today's, once it's over, unless the centre is closed today; else the last weekday's): a visit "this morning"
+    /// that has happened.
     /// </summary>
     public DateTime LastPast(int hour, int minute, int minutes)
     {
         var date = Today;
-        while (!WorkingHours.IsWorkingDay(date) || At(date, hour, minute).AddMinutes(minutes) > NowUtc.AddMinutes(-10))
+        while (!IsOpen(date) || At(date, hour, minute).AddMinutes(minutes) > NowUtc.AddMinutes(-10))
             date = date.AddDays(-1);
         return At(date, hour, minute);
     }

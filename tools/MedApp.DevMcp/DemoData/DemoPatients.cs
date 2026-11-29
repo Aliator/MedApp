@@ -33,6 +33,7 @@ public static class DemoPatients
     public const string FreyaTolland = "Freya Tolland";
     public const string HamishDewar = "Hamish Dewar";
     public const string RuthPenhaligon = "Ruth Penhaligon";
+    public const string JoelBrannock = "Joel Brannock";
 
     public static readonly IReadOnlyList<DemoPatient> All =
     [
@@ -54,6 +55,8 @@ public static class DemoPatients
         new("Freya", "Tolland", new DateOnly(1992, 2, 11), "9991061371", 27),
         new("Hamish", "Dewar", new DateOnly(1950, 9, 3), "9991062742", 28),
         new("Ruth", "Penhaligon", new DateOnly(1966, 12, 29), "9991064117", 29, DemoSetup.ExampleLane),
+        // Lower limb biomechanics' (the light demo's, 24 November 2026).
+        new("Joel", "Brannock", new DateOnly(1985, 4, 23), "9991065008", 30),
     ];
 
     /// <summary>The hospital's patients, whom only its requests link to the centre (MC18).</summary>

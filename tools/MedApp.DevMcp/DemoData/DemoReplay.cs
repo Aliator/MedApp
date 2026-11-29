@@ -3,6 +3,8 @@ using MedApp.Application.Common.Exceptions;
 using ModelContextProtocol;
 using MedApp.Application.Appointments.Commands.CreateAppointment;
 using MedApp.Application.Appointments.Commands.RecordAppointmentOutcome;
+using MedApp.Application.Calendar.Common;
+using MedApp.Application.Calendar.Repositories;
 using MedApp.Application.Consent.Commands.RecordConsent;
 using MedApp.Application.Lab.Cases.Commands;
 using MedApp.Application.Letters.Commands.CreateLetter;
@@ -21,6 +23,7 @@ using MedApp.Contracts.Pathways.PatientPathways.Responses;
 using MedApp.Contracts.Specimens.Responses;
 using MedApp.Domain.Appointments;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MedApp.DevMcp.DemoData;
 
@@ -100,43 +103,80 @@ public static class DemoReplay
     /// <summary>
     /// A visit for a stage: the booking coordinator books the visit the stage asked for (or books one, if it asked for
     /// none), with <paramref name="staff"/> in a room; then, unless it's still ahead, the clinician records it attended.
+    /// <para>
+    /// The story's times are relative to "now", so on some days two of them land together (two "days ago" moved back
+    /// off a weekend to the same Friday, say). The visit keeps its day, at the nearest time the clinician is free (by the
+    /// app's own rule, <see cref="CalendarClashes"/>: their working day, appointments, meetings and blocks) with a room
+    /// free: later first, then earlier, never across "now" and never before it was booked. It returns the start it got,
+    /// which the story times the rest of the stage from.
+    /// </para>
     /// </summary>
-    public static async Task<Guid> VisitAsync(
+    public static async Task<DateTime> VisitAsync(
         DemoSeed seed, StoryPathway pathway, string stage, DemoPerson staff, DateTime start, int minutes, string room, DateTime bookedAt,
         bool branch = false, bool attended = true)
     {
         var stageId = pathway.Stage(stage, branch).Id;
-        var end = start.AddMinutes(minutes);
         var booker = DemoPeople.Marsh;
         var requested = await seed.Db(db => db.Appointments
             .Where(a => a.StageId == stageId && a.Status == AppointmentStatus.Requested)
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync(seed.Ct));
-        // The room asked for, or the centre's other room if another clinician has it then.
-        Contracts.Appointments.Responses.AppointmentResponse? booked = null;
-        foreach (var place in new[] { room }.Concat(new[] { DemoSetup.ClinicRoom1, DemoSetup.ProcedureRoom }.Where(r => r != room)))
+        var calendar = await seed.Services.Run(sp => sp.GetRequiredService<ICalendarRepository>()
+            .GetCalendarDataAsync(staff.Id, UkTime.DateOf(start), UkTime.DateOf(start), seed.Ct));
+
+        foreach (var at in VisitTimes(seed.Timeline.NowUtc, start, minutes, bookedAt))
         {
-            try
+            var end = at.AddMinutes(minutes);
+            if (CalendarClashes.Find(calendar, at, end) is not null)
+                continue;
+
+            // The room asked for, or the centre's other room if another clinician has it then.
+            foreach (var place in new[] { room }.Concat(new[] { DemoSetup.ClinicRoom1, DemoSetup.ProcedureRoom }.Where(r => r != room)))
             {
-                booked = requested is { } appointmentId
-                    ? await seed.Send(bookedAt, booker, new BookAppointmentCommand(appointmentId, staff.Id, start, end, nameof(AppointmentStatus.Requested), booker.Actor,
-                        RoomId: seed.Rooms[place]), $"book the '{stage}' visit on {pathway.Latest.Title}")
-                    : await seed.Send(bookedAt, booker, new CreateAppointmentCommand(pathway.PatientId, pathway.Id, stageId, staff.Id, start, end, null, booker.Actor,
-                        RoomId: seed.Rooms[place]), $"book a '{stage}' visit on {pathway.Latest.Title}");
-                break;
-            }
-            catch (McpException e) when (e.InnerException is ConflictException && e.Message.Contains(" is taken ", StringComparison.Ordinal))
-            {
-                // Try the other room.
+                var what = $"book the '{stage}' visit on {pathway.Latest.Title} for {at:yyyy-MM-dd HH:mm} UTC";
+                Contracts.Appointments.Responses.AppointmentResponse booked;
+                try
+                {
+                    booked = requested is { } appointmentId
+                        ? await seed.Send(bookedAt, booker, new BookAppointmentCommand(appointmentId, staff.Id, at, end, nameof(AppointmentStatus.Requested), booker.Actor,
+                            RoomId: seed.Rooms[place]), what)
+                        : await seed.Send(bookedAt, booker, new CreateAppointmentCommand(pathway.PatientId, pathway.Id, stageId, staff.Id, at, end, null, booker.Actor,
+                            RoomId: seed.Rooms[place]), what);
+                }
+                catch (McpException e) when (e.InnerException is ConflictException && e.Message.Contains(" is taken ", StringComparison.Ordinal))
+                {
+                    continue; // Try the other room.
+                }
+
+                if (attended)
+                    await seed.Send(end.AddMinutes(1), staff, new RecordAppointmentOutcomeCommand(booked.Id, nameof(AppointmentStatus.Attended), staff.Actor),
+                        $"record the '{stage}' visit attended on {pathway.Latest.Title}");
+                return at;
             }
         }
 
-        if (booked is null)
-            throw new McpException($"The demo data couldn't book the '{stage}' visit on {pathway.Latest.Title}: no room is free then.");
-        if (attended)
-            await seed.Send(end.AddMinutes(1), staff, new RecordAppointmentOutcomeCommand(booked.Id, nameof(AppointmentStatus.Attended), staff.Actor),
-                $"record the '{stage}' visit attended on {pathway.Latest.Title}");
-        return booked.Id;
+        throw new McpException($"The demo data couldn't book the '{stage}' visit on {pathway.Latest.Title}: {staff.Username} has no free time with a free room on {UkTime.DateOf(start):yyyy-MM-dd}.");
+    }
+
+    /// <summary>
+    /// The times a visit wanted at <paramref name="start"/> may have, nearest first: that time, then later in 15-minute
+    /// steps, then earlier, on the same UK day. A visit in the past stays over 10 minutes before now, and one ahead stays
+    /// ahead; none starts before it was booked.
+    /// </summary>
+    public static IEnumerable<DateTime> VisitTimes(DateTime nowUtc, DateTime start, int minutes, DateTime bookedAt)
+    {
+        var day = UkTime.DateOf(start);
+        var past = start < nowUtc;
+        var offsets = Enumerable.Range(0, 49).Select(i => i * 15).Concat(Enumerable.Range(1, 48).Select(i => -i * 15));
+        foreach (var offset in offsets)
+        {
+            var at = start.AddMinutes(offset);
+            if (UkTime.DateOf(at) != day || at <= bookedAt)
+                continue;
+            if (offset != 0 && (past ? at.AddMinutes(minutes) > nowUtc.AddMinutes(-10) : at <= nowUtc))
+                continue;
+            yield return at;
+        }
     }
 
     public static Task NoteAsync(DemoSeed seed, StoryPathway pathway, DemoPerson by, DateTime at, string text) =>

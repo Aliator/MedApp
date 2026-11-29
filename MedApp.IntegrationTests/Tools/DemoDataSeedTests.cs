@@ -205,9 +205,11 @@ public abstract class DemoDataSeedTestBase(string name, DateTime nowUtc)
             "Triage:started", "Testing:-", "Results appointment:-", "Refer to GP for medication:-");
         (await StagesOf("Aisha", "Khoury", "Two lesions, left shin")).Should().HaveCount(7, "the second lesion's biopsy and histology were added");
         (await StagesOf("Tobias", "Lund", "New lesion, right cheek"))[0].Should().Be("Triage:-");
+        (await StagesOf("Joel", "Brannock", "Heel pain, both feet")).Should().Equal(
+            "Triage:done", "Biomechanical assessment:done=Custom orthotics needed", "Orthotic casting:done", "Orthotic fitting:-", "Final letter to GP:-");
 
         var statuses = await Query(db => db.PatientPathways.Select(p => p.Status).ToListAsync());
-        statuses.Should().HaveCount(16).And.Contain(PatientPathwayStatus.Blocked).And.Contain(PatientPathwayStatus.Unassigned);
+        statuses.Should().HaveCount(17).And.Contain(PatientPathwayStatus.Blocked).And.Contain(PatientPathwayStatus.Unassigned);
     }
 
     [Test]
@@ -252,7 +254,7 @@ public abstract class DemoDataSeedTestBase(string name, DateTime nowUtc)
         var patients = await Query(db => db.Patients.AsNoTracking().ToListAsync());
         var emails = await Query(db => db.Users.Where(u => u.Email != null).Select(u => u.Email!).ToListAsync());
 
-        patients.Should().HaveCount(19);
+        patients.Should().HaveCount(20);
         patients.Should().OnlyContain(p => p.NhsNumber != null && p.NhsNumber.StartsWith("999") && NhsNumbers.IsValid(p.NhsNumber));
         // A hospital-only patient has no address (an empty one).
         patients.Where(p => !string.IsNullOrEmpty(p.Email)).Should().OnlyContain(p => p.Email!.EndsWith("@example.com"));

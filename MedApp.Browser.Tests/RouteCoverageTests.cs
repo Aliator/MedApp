@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using MedApp.Browser.Hosting;
+using NUnit.Framework;
 
 namespace MedApp.Browser.Tests;
 

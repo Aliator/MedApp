@@ -47,7 +47,7 @@ public static class DemoEyeClinic
         await DoAsync(seed, edith, Triage, t.Ago(20, 9, 30));
 
         var assessment = DemoTimeline.At(t.WeekdayBack(7), 10, 0);
-        await VisitAsync(seed, edith, CataractAssessment, saira, assessment, 30, ProcedureRoom, t.Ago(19, 12, 0));
+        assessment = await VisitAsync(seed, edith, CataractAssessment, saira, assessment, 30, ProcedureRoom, t.Ago(19, 12, 0));
         await StartAsync(seed, edith, CataractAssessment, assessment);
         await FinishAsync(seed, edith, CataractAssessment, assessment.AddMinutes(35), "Wants surgery and suitable");
 
@@ -88,13 +88,13 @@ public static class DemoEyeClinic
 
         // The examination, then the swab's own visit straight after it (each stage's gate needs its visit).
         var exam = DemoTimeline.At(t.WeekdayBack(3), 10, 0);
-        await VisitAsync(seed, freya, "Eye examination", saira, exam, 15, ProcedureRoom, t.Ago(5, 9, 50));
+        exam = await VisitAsync(seed, freya, "Eye examination", saira, exam, 15, ProcedureRoom, t.Ago(5, 9, 50));
         await StartAsync(seed, freya, "Eye examination", exam);
         await FinishAsync(seed, freya, "Eye examination", exam.AddMinutes(17), "Swab needed");
         var swab = exam.AddMinutes(20);
-        await VisitAsync(seed, freya, "Take eye swab", saira, swab, 10, ProcedureRoom, exam.AddMinutes(18), attended: false);
+        swab = await VisitAsync(seed, freya, "Take eye swab", saira, swab, 10, ProcedureRoom, exam.AddMinutes(18), attended: false);
         await StartAsync(seed, freya, "Take eye swab", swab);
-        var sample = await SampleAsync(seed, freya, "Take eye swab", EyeSwab, EyeSwabCulture, exam.AddMinutes(25), "Left eye", null);
+        var sample = await SampleAsync(seed, freya, "Take eye swab", EyeSwab, EyeSwabCulture, swab.AddMinutes(5), "Left eye", null);
         await DemoStory.AttendedAsync(seed, freya, "Take eye swab", swab.AddMinutes(11));
         await FinishAsync(seed, freya, "Take eye swab", swab.AddMinutes(12));
         seed.Tour["eyeSwab"] = sample.Id;

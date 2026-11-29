@@ -23,16 +23,24 @@
 
     <Import Project="..\MedApp.Browser\BrowserSources.props" />
 
+    <!-- The demo data seeder, as tools/MedApp.BrowserDb compiles it, so its tests seed the browser's SQLite database. -->
+    <ItemGroup>
+        <Compile Include="..\tools\MedApp.DevMcp\DemoData\*.cs"
+                 Exclude="..\tools\MedApp.DevMcp\DemoData\*.SqlServer.cs;..\tools\MedApp.DevMcp\DemoData\DemoDataReset.cs;..\tools\MedApp.DevMcp\DemoData\DemoFiles.cs"
+                 Link="Shared\DemoData\%(Filename)%(Extension)" />
+        <Compile Include="..\tools\MedApp.DevMcp\Guards.cs;..\tools\MedApp.DevMcp\DevMcpOptions.cs;..\tools\MedApp.DevMcp\DevToolActivityContext.cs;..\tools\MedApp.DevMcp\Tools\TestAdminTools.cs;..\tools\MedApp.DevMcp\Tools\TestStaffTools.Roles.cs"
+                 Link="Shared\DevMcp\%(Filename)%(Extension)" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="FluentAssertions" Version="8.11.0" />
+        <PackageReference Include="ModelContextProtocol.Core" Version="2.4.0" />
+        <PackageReference Include="SkiaSharp" Version="3.119.4" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
         <PackageReference Include="NUnit" Version="5.0.0" />
         <PackageReference Include="NUnit.Analyzers" Version="4.15.0" />
         <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <Using Include="NUnit.Framework" />
     </ItemGroup>
 
 </Project>
