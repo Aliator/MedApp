@@ -21,7 +21,8 @@ namespace MedApp.Application.Calendar.Meetings.Commands.UpdateMeeting;
 /// (<see cref="MeetingStaff.ChooseOrThrow"/>). Those who declined it never stop a change (they aren't going). Moving it
 /// (its start or end) puts every reply back to no reply, except the decline of anyone busy at the new time
 /// (<see cref="MeetingReplies.ResetAfterMove"/>), and those still going are asked to reply again; any other change keeps
-/// replies, and those added start with none.
+/// replies, and those added start with none. A meeting is always editable: one on a past day can be changed, and moved
+/// to any day, past ones included, as long as everyone going is free and working then.
 /// </summary>
 public sealed class UpdateMeetingHandler(
     IMeetingRepository repository,
@@ -51,9 +52,6 @@ public sealed class UpdateMeetingHandler(
         var start = UkTime.Utc(request.StartUtc);
         var end = UkTime.Utc(request.EndUtc);
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var today = UkTime.DateOf(now);
-        CalendarGuards.EnsureNotPast(UkTime.DateOf(existing.StartUtc), today);
-        CalendarGuards.EnsureNotPast(UkTime.DateOf(start), today);
 
         // An MDT keeps its team while items are on it.
         var mdtTeamId = await MdtMeetings.ChooseTeamAsync(

@@ -26,6 +26,7 @@ public sealed class CreateMeetingHandler(
         var end = UkTime.Utc(request.EndUtc);
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var today = UkTime.DateOf(now);
+        // A new meeting is arranged from today on; one already arranged can be changed or cancelled whenever it is.
         CalendarGuards.EnsureNotPast(UkTime.DateOf(start), today);
 
         var attendees = await identityReadService.GetStaffOrThrowAsync(request.AttendeeUserIds, cancellationToken);

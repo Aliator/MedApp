@@ -105,7 +105,7 @@ export const attendingCount = (meeting: Pick<Meeting, 'attendees'>) =>
   `${(meeting.attendees ?? []).filter((a) => a.reply !== 'Declined').length} attending`;
 
 /**
- * A meeting on a calendar: its title, time and how many are going; movable by those who can change it (admins). On
+ * A meeting on a calendar: its title, time and how many are going; movable by its organiser (`canEdit`). On
  * the calendar of someone who declined it (`calendarOwnerId`) it's faded and says "Declined", as it's no longer busy
  * time for them; on everyone else's it shows as usual. One an appointment overlaps (recorded after the event, which
  * may) is flagged, as an overlapping block is.

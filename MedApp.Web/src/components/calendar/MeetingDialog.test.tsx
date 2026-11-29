@@ -400,6 +400,27 @@ describe('MeetingDialog', {timeout: 30_000}, () => {
     });
   });
 
+  it('changes a meeting that has passed, as meetings are always editable, moving it to another past day', async () => {
+    const past = {...MEETING, date: '2026-11-12', ...at('2026-11-12', '10:00', '11:00')};
+    const {user, fetch} = renderDialog({meeting: past}, {handlers: {[`PUT /api/calendar/meetings/${MEETING.id}`]: () => json(past)}});
+
+    await user.click(await dialog().findByRole('button', {name: 'Change'}));
+    const day = await dialog().findByRole('combobox', {name: /Day/});
+    expect(day).toHaveValue('Thu, 12 Nov 2026');
+    // Only a new meeting is from today on: a day before it can still be chosen for one already arranged.
+    await user.clear(day);
+    await user.type(day, '11 November 2026{Enter}');
+    await waitFor(() => expect(day).toHaveValue('Wed, 11 Nov 2026'));
+    await user.click(dialog().getByRole('button', {name: 'Save'}));
+
+    await waitFor(() => expect(requests(fetch, 'PUT', `/api/calendar/meetings/${MEETING.id}`)).toHaveLength(1));
+    expect(await bodyOf(fetch, 'PUT', `/api/calendar/meetings/${MEETING.id}`)).toMatchObject({
+      startUtc: '2026-11-11T10:00:00.000Z',
+      endUtc: '2026-11-11T11:00:00.000Z',
+      expectedLastUpdated: MEETING.lastUpdated,
+    });
+  });
+
   it("opens an MDT's list from the meeting, for those who can view patients; another meeting has no such link", async () => {
     const mdt = {...MEETING, isMdt: true, teamId: '00000000-0000-0000-0000-00000000f001'};
     const first = renderDialog({meeting: mdt});
