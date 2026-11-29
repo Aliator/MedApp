@@ -14,10 +14,12 @@ public sealed class DeletePatientHandler(
     IAttachmentRepository attachments,
     MedApp.Application.Results.Repositories.IResultRepository results,
     MedApp.Application.DataRequests.Repositories.IDataRequestRepository dataRequests,
-    MedApp.Application.Lab.Repositories.ILabCaseRepository labCases)
+    MedApp.Application.Lab.Repositories.ILabCaseRepository labCases,
+    MedApp.Application.Orthotics.Repositories.IOrthoticRepository orthotics)
     : IRequestHandler<DeletePatientCommand, bool>
 {
     public const string HasLabCasesMessage = "This patient has lab cases, so they can't be deleted.";
+    public const string HasOrthoticsMessage = "This patient has custom orthotics, so they can't be deleted.";
 
     public async Task<bool> Handle(DeletePatientCommand request, CancellationToken cancellationToken)
     {
@@ -57,6 +59,10 @@ public sealed class DeletePatientHandler(
         // So do lab cases (a hospital's has no pathway: MC18).
         if (await labCases.AnyForPatientAsync(request.Id, cancellationToken))
             throw new ConflictException(HasLabCasesMessage);
+
+        // So do custom orthotics: what was made for them.
+        if (await orthotics.AnyForPatientAsync(request.Id, cancellationToken))
+            throw new ConflictException(HasOrthoticsMessage);
 
         // So do data requests: the record of how the patient's right of access was answered.
         var dataRequestCount = await dataRequests.CountForPatientAsync(request.Id, cancellationToken);

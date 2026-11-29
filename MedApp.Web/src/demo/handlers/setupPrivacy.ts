@@ -225,6 +225,20 @@ function exportOf(patient: Patient): Schemas['PatientExportResponse'] {
     consentRecords: [],
     results: [],
     mdtItems: [],
+    // Custom orthotics, every team's (the export is the whole record), oldest made first.
+    orthotics: state.orthotics
+      .filter((o) => o.patientId === patient.id)
+      .sort((a, b) => a.madeOn.localeCompare(b.madeOn))
+      .map((o) => ({
+        id: o.id,
+        name: o.name,
+        madeOn: o.madeOn,
+        status: o.status,
+        teamName: teamName(o.teamId) ?? null,
+        recordedBy: usernameOf(o.createdByUserId),
+        recordedAtUtc: o.createdAtUtc,
+        updatedAtUtc: o.updatedAtUtc,
+      })),
   };
 }
 
@@ -260,6 +274,7 @@ export function registerSetupPrivacy() {
     if (state.pathways.some((p) => p.patientId === patient.id) || state.appointments.some((a) => a.patientId === patient.id))
       return problem(409, 'This patient has pathways or appointments, so they can’t be deleted.');
     if (state.referrals.some((r) => r.patientId === patient.id)) return problem(409, 'This patient has referrals, so they can’t be deleted.');
+    if (state.orthotics.some((o) => o.patientId === patient.id)) return problem(409, 'This patient has custom orthotics, so they can’t be deleted.');
     state.patients = state.patients.filter((p) => p.id !== patient.id);
     logActivity('PatientDeleted', {patientId: patient.id});
     return undefined;

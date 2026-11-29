@@ -37,6 +37,7 @@ public sealed class TeamBoundaryCoverageTests : TeamLeakTest
         ("api/pathways/{id:guid}", Kind.TeamScoped, "a pathway's consent records and samples"),
         ("api/pathways/insights", Kind.TeamScoped, "Insights: counts of the caller's teams' pathways"),
         ("api/patients/{id:guid}/timeline", Kind.TeamScoped, "the timeline: only what the caller's teams may see"),
+        ("api/patients/{id:guid}/orthotics", Kind.TeamScoped, "custom orthotics: the team that made them"),
         ("api/appointments", Kind.TeamScoped, "appointments: walled by team"),
         ("api/attachments", Kind.TeamScoped, "files: walled by their pathway's or referral's team"),
         ("api/consent-records", Kind.TeamScoped, "consent: its pathway's walls"),

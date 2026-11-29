@@ -1,6 +1,8 @@
 using FluentAssertions;
 using MedApp.DevMcp.DemoData;
+using MedApp.Application.Orthotics.Commands.RecordOrthotic;
 using MedApp.Domain.Letters;
+using MedApp.Domain.Orthotics;
 using MedApp.Domain.Pathways.PatientPathways;
 
 namespace MedApp.UnitTests.Tools.DemoData;
@@ -49,5 +51,28 @@ public sealed class DemoLowerLimbTests
         foreach (var name in new[] { "Biomechanical assessment", "Orthotic casting", "Orthotic fitting" })
             definitions[name].Visit.Should().Be(VisitRequirement.Required, name);
         definitions.Keys.Except(before.Keys).Should().BeEquivalentTo("Biomechanical assessment", "Orthotic casting", "Orthotic fitting");
+    }
+
+    [Test]
+    public void Orthotics_AreTheLightDemos_NewestFirst_OneBeingMade()
+    {
+        DemoLowerLimb.Orthotics.Select(o => (o.Name, o.Status)).Should().Equal(
+            ("Full-length polypropylene, medial heel skive", "BeingMade"),
+            ("Three-quarter EVA, 4° rearfoot post", "InUse"),
+            ("Sports insole, carbon fibre shell", "Replaced"),
+            ("Full-length EVA, first ray cut-out", "Replaced"));
+        DemoLowerLimb.Orthotics.Select(o => o.DaysAgo ?? 0).Should().BeInAscendingOrder().And.OnlyContain(days => days >= 0);
+    }
+
+    [Test]
+    public void Orthotics_EachPassesTheRecordCommandsValidator()
+    {
+        var validator = new RecordOrthoticValidator();
+        foreach (var (name, _, status) in DemoLowerLimb.Orthotics)
+        {
+            validator.Validate(new RecordOrthoticCommand(Guid.NewGuid(), name, new DateOnly(2026, 11, 2), status, null, new MedApp.Application.Pathways.Common.PathwayActor(Guid.NewGuid(), "m.castell")))
+                .IsValid.Should().BeTrue(name);
+            Enum.Parse<OrthoticStatus>(status).Should().BeDefined();
+        }
     }
 }

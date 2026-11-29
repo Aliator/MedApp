@@ -44,6 +44,8 @@ public sealed class EndpointCoverageTests : IntegrationTest
         ["api/patients/{id:guid}/export"] = Records("PatientExported"),
         ["api/patients/{id:guid}/timeline"] = Records("PatientViewed"),
         ["api/patients/{id:guid}/timeline/overview"] = Records("PatientViewed"),
+        ["api/patients/{id:guid}/orthotics"] = Records("PatientViewed"), // the patient page's custom orthotics card
+        ["api/patients/{id:guid}/orthotics/{orthoticId:guid}"] = Records("PatientViewed"), // the orthotic's ID in the details
         ["api/pathways/patient-pathways/{id:guid}"] = Records("PathwayViewed"),
         ["api/pathways/patient-pathways/search"] = Records("PatientListed"),
         ["api/pathways/note-deletion-requests/{id:guid}"] = Records("PathwayViewed"), // PatientViewed once the pathway is deleted
@@ -262,6 +264,12 @@ public sealed class EndpointCoverageTests : IntegrationTest
             ExpectedVersion = dataRequest.Version
         })).StatusCode.Should().Be(HttpStatusCode.OK);
 
+        // A custom orthotic, recorded by the clinic's staff, for its page and the patient page's card.
+        var orthotic = await (await (await ClinicalAsync(admin)).PostAsJsonAsync($"/api/patients/{patientId}/orthotics", new MedApp.Contracts.Orthotics.RecordOrthoticRequest
+        {
+            Name = "Synthetic insole", MadeOn = UkToday, Status = "InUse"
+        })).ReadAsAsync<MedApp.Contracts.Orthotics.OrthoticResponse>(HttpStatusCode.Created);
+
         var calls = new (string Url, string Action, Guid? PatientId)[]
         {
             ($"/api/patients/{patientId}", "PatientViewed", patientId),
@@ -271,6 +279,8 @@ public sealed class EndpointCoverageTests : IntegrationTest
             ($"/api/patients/{patientId}/export", "PatientExported", patientId),
             ($"/api/patients/{patientId}/timeline", "PatientViewed", patientId),
             ($"/api/patients/{patientId}/timeline/overview", "PatientViewed", patientId),
+            ($"/api/patients/{patientId}/orthotics", "PatientViewed", patientId),
+            ($"/api/patients/{patientId}/orthotics/{orthotic.Id}", "PatientViewed", patientId),
             ($"/api/pathways/patient-pathways/{pathway.Id}", "PathwayViewed", patientId),
             ("/api/pathways/patient-pathways/search", "PatientListed", patientId),
             ($"/api/pathways/note-deletion-requests/{requested.DeletionRequestId}", "PathwayViewed", patientId),

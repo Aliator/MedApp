@@ -204,6 +204,15 @@ public sealed class PatientRecordRepository(MedAppDbContext context) : IPatientR
         foreach (var dataRequest in dataRequests)
             dataRequest.Patient = patient;
 
+        // Custom orthotics, with their teams: the name is free text.
+        var orthotics = await Tracking(context.CustomOrthotics, forUpdate)
+            .Include(o => o.Team)
+            .Where(o => o.PatientId == patientId)
+            .OrderBy(o => o.MadeOn).ThenBy(o => o.CreatedAtUtc).ThenBy(o => o.Id)
+            .ToListAsync(ct);
+        foreach (var orthotic in orthotics)
+            orthotic.Patient = patient;
+
         return new PatientRecord
         {
             Patient = patient,
@@ -232,7 +241,8 @@ public sealed class PatientRecordRepository(MedAppDbContext context) : IPatientR
             ConsentRecords = consentRecords,
             Consults = consults,
             ConsultGrants = consultGrants,
-            DataRequests = dataRequests
+            DataRequests = dataRequests,
+            Orthotics = orthotics
         };
     }
 

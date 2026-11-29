@@ -60,8 +60,26 @@ public sealed class DeletePatientHandlerTests
         _fixture.Inject(_dataRequests.Object);
         // No lab cases (MC15): a hospital-only patient's would stop the deletion.
         _fixture.Inject(new Mock<MedApp.Application.Lab.Repositories.ILabCaseRepository>().Object);
+        // No custom orthotics, unless a test says otherwise.
+        _orthotics = new Mock<MedApp.Application.Orthotics.Repositories.IOrthoticRepository>();
+        _fixture.Inject(_orthotics.Object);
 
         _handler = _fixture.Create<DeletePatientHandler>();
+    }
+
+    private Mock<MedApp.Application.Orthotics.Repositories.IOrthoticRepository> _orthotics = null!;
+
+    [Test]
+    public async Task Handle_PatientHasCustomOrthotics_ThrowsConflict()
+    {
+        var patient = PatientsTestConstants.CreateValidPatient();
+        _repository.Setup(r => r.GetByIdAsync(patient.Id, It.IsAny<CancellationToken>())).ReturnsAsync(patient);
+        _orthotics.Setup(r => r.AnyForPatientAsync(patient.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var act = () => _handler.Handle(new DeletePatientCommand(patient.Id), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage(DeletePatientHandler.HasOrthoticsMessage);
+        _repository.Verify(r => r.DeleteAsync(It.IsAny<Guid>(), It.IsAny<ActivityEntry>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
 

@@ -14,7 +14,7 @@ namespace MedApp.Browser.Data.CompiledModel
     public partial class MedAppDbContextModel
     {
         private MedAppDbContextModel()
-            : base(skipDetectChanges: false, modelId: new Guid("b303ecbb-1b88-482c-98ae-ebbbaa2a81d4"), entityTypeCount: 83)
+            : base(skipDetectChanges: false, modelId: new Guid("5bde2d15-e625-47c9-a3f5-856234361573"), entityTypeCount: 84)
         {
         }
 
@@ -67,6 +67,7 @@ namespace MedApp.Browser.Data.CompiledModel
             var notepad = NotepadEntityType.Create(this);
             var notification = NotificationEntityType.Create(this);
             var notificationPreferences = NotificationPreferencesEntityType.Create(this);
+            var customOrthotic = CustomOrthoticEntityType.Create(this);
             var pathwayBranchAddition = PathwayBranchAdditionEntityType.Create(this);
             var pathwayNoteDeletionRequest = PathwayNoteDeletionRequestEntityType.Create(this);
             var pathwayTemplate = PathwayTemplateEntityType.Create(this);
@@ -171,6 +172,8 @@ namespace MedApp.Browser.Data.CompiledModel
             MdtItemAttendeeEntityType.CreateForeignKey1(mdtItemAttendee, mdtItem);
             MonitoringAlertSentEntityType.CreateForeignKey1(monitoringAlertSent, monitoringRule);
             NotepadEntityType.CreateForeignKey1(notepad, applicationUser);
+            CustomOrthoticEntityType.CreateForeignKey1(customOrthotic, patient);
+            CustomOrthoticEntityType.CreateForeignKey2(customOrthotic, team);
             PathwayBranchAdditionEntityType.CreateForeignKey1(pathwayBranchAddition, patientPathway);
             PathwayTemplateEntityType.CreateForeignKey1(pathwayTemplate, team);
             PathwayTemplateMapEntityType.CreateForeignKey1(pathwayTemplateMap, team);
@@ -269,6 +272,7 @@ namespace MedApp.Browser.Data.CompiledModel
             NotepadEntityType.CreateAnnotations(notepad);
             NotificationEntityType.CreateAnnotations(notification);
             NotificationPreferencesEntityType.CreateAnnotations(notificationPreferences);
+            CustomOrthoticEntityType.CreateAnnotations(customOrthotic);
             PathwayBranchAdditionEntityType.CreateAnnotations(pathwayBranchAddition);
             PathwayNoteDeletionRequestEntityType.CreateAnnotations(pathwayNoteDeletionRequest);
             PathwayTemplateEntityType.CreateAnnotations(pathwayTemplate);

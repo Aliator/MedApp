@@ -46,6 +46,7 @@ namespace MedApp.Application.Patients.Common;
 /// reply), ending the asked teams' reading.</item>
 /// <item>Consent records' withdrawal and correction details become <see cref="RemovedText"/>; their scans are deleted
 /// with every other live file.</item>
+/// <item>Custom orthotics' names become <see cref="RemovedText"/>; their dates, statuses and teams stay.</item>
 /// <item>Specimens' sites, request notes and closing details become <see cref="RemovedText"/>, and their lab and courier
 /// references are removed; their numbers, statuses, dates, types and labs stay. Their reports are files, deleted with
 /// the rest.</item>
@@ -334,6 +335,13 @@ public static class PatientAnonymiser
         // detail goes. Their scans are files, deleted below with the rest.
         foreach (var consent in record.ConsentRecords.Where(c => c.StatusDetail is not null))
             consent.StatusDetail = Removed(consent.StatusDetail!);
+
+        // Custom orthotics keep their dates, statuses and teams; the name, typed by the clinician, is free text.
+        foreach (var orthotic in record.Orthotics)
+        {
+            orthotic.Name = Removed(orthotic.Name);
+            orthotic.UpdatedAtUtc = nowUtc;
+        }
 
         // Data requests keep their dates, statuses, methods and who handled them; who asked and every reason go.
         // (Anonymising is refused while one is open.)

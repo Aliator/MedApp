@@ -42,6 +42,7 @@ public static class PatientExportMapper
             .Concat(record.LabCases.SelectMany(Lab.Common.LabCaseMapper.PeopleIn))
             .Concat(record.HospitalRequests.Select(r => r.RegisteredByUserId))
             .Concat(record.ConsentRecords.SelectMany(Consent.Common.ConsentMapper.PeopleIn))
+            .Concat(record.Orthotics.Select(o => o.CreatedByUserId))
             .Distinct();
 
     private static IEnumerable<Guid> AppointmentUserIds(Appointment appointment) =>
@@ -569,6 +570,20 @@ public static class PatientExportMapper
                         .ToList(),
                     CreatedAtUtc = d.CreatedAtUtc,
                     CreatedBy = d.CreatedByUsername
+                })
+                .ToList(),
+            // Custom orthotics, with the team that made them. Staff by username only.
+            Orthotics = record.Orthotics
+                .Select(o => new ExportedOrthoticResponse
+                {
+                    Id = o.Id,
+                    Name = o.Name,
+                    MadeOn = o.MadeOn,
+                    Status = o.Status.ToString(),
+                    TeamName = o.Team?.Name,
+                    RecordedBy = Username(o.CreatedByUserId),
+                    RecordedAtUtc = o.CreatedAtUtc,
+                    UpdatedAtUtc = o.UpdatedAtUtc,
                 })
                 .ToList()
         };

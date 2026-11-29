@@ -5,6 +5,7 @@ import {registerConsults} from './consults';
 import {registerDataRequests} from './dataRequests';
 import {registerHospitals} from './hospitals';
 import {registerLab} from './lab';
+import {registerOrthotics} from './orthotics';
 import {registerPathways} from './pathways';
 import {registerPatients} from './patients';
 import {registerReferrals} from './referrals';
@@ -27,4 +28,5 @@ export function registerHandlers() {
   registerDataRequests();
   registerHospitals();
   registerConsults();
+  registerOrthotics();
 }

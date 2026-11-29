@@ -129,6 +129,7 @@ public static partial class ServiceExtensions
         services.AddScoped<MedApp.Application.Hospitals.Repositories.IHospitalRepository, HospitalRepository>();
         services.AddScoped<MedApp.Application.Results.Repositories.IResultRepository, ResultRepository>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
+        services.AddScoped<MedApp.Application.Orthotics.Repositories.IOrthoticRepository, OrthoticRepository>();
         services.AddScoped<MedApp.Application.DataRequests.Repositories.IDataRequestRepository, DataRequestRepository>();
         
         return services;

@@ -26,6 +26,7 @@ public sealed class WalledAreaQueriesConventionTests
         "MedApp.Application.Appointments.Queries",
         "MedApp.Application.PatientMessages.Queries.GetAppointmentMessages",
         "MedApp.Application.Consults.Queries",
+        "MedApp.Application.Orthotics.Queries",
     ];
 
     private static readonly Type[] Carriers = [typeof(TeamScope), typeof(PathwayActor), typeof(CalendarActor)];
