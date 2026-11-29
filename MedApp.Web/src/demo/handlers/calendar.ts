@@ -76,7 +76,8 @@ function meetingResponse(meeting: Meeting): Meeting {
     ...meeting,
     isMdt: meeting.isMdt ?? false,
     teamId: meeting.teamId ?? null,
-    canEdit: meeting.organiserUserId === viewer.id && (meeting.endUtc ?? '') > nowUtc(),
+    // Always editable (the owner's decision): its organiser changes or cancels it whenever it is, past ones included.
+    canEdit: meeting.organiserUserId === viewer.id,
     myReply: mine?.reply ?? null,
     canReply: mine !== undefined && (meeting.endUtc ?? '') > nowUtc(),
     overlapsAppointment: false,

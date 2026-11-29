@@ -15,9 +15,10 @@ namespace MedApp.API.Controllers;
 
 /// <summary>
 /// Meetings: time someone arranges for several members of staff, busy on each attendee's calendar. Holders of
-/// ArrangeMeetings (admins, and the clinical, lab and manager starting roles) add, change and cancel them; every member
-/// of staff can see them. Each must sit inside one working day, not on a past day (409),
-/// and clash with nothing on any attendee's calendar (409, naming who and what).
+/// ArrangeMeetings (admins, and the clinical, lab and manager starting roles) add them, and a meeting's organiser
+/// changes or cancels it whenever it is, past ones included; every member of staff can see them. Each must sit inside
+/// one working day (a new one not on a past day: 409), and clash with nothing on any attendee's calendar (409, naming
+/// who and what).
 /// </summary>
 [ApiController]
 [Route("api/calendar/meetings")]

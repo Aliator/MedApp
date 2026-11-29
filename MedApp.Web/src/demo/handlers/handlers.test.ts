@@ -15,6 +15,14 @@ function daysAhead(days: number, hour: number): Date {
   return date;
 }
 
+/** A UTC time on a weekday at least two days back, on the hour. */
+function weekdayBack(hour: number): Date {
+  const date = new Date(Date.now() - 2 * 86400_000);
+  while (date.getUTCDay() === 0 || date.getUTCDay() === 6) date.setUTCDate(date.getUTCDate() - 1);
+  date.setUTCHours(hour, 0, 0, 0);
+  return date;
+}
+
 describe('the light demo handlers', () => {
   it('signs in only as one of the demo accounts, and out again', async () => {
     startLightDemo(null);
@@ -101,6 +109,43 @@ describe('the light demo handlers', () => {
     expect(calendar.meetings.map((m: {title: string}) => m.title)).toContain('Demo planning');
     const notifications = (await call('GET', '/api/notifications')).body;
     expect(notifications.items[0]).toMatchObject({kind: 'MeetingInvited', meetingId: created.body.id});
+  });
+
+  it('lets a meeting’s organiser change and cancel it after it has ended, moving it to a past day too, and nobody else', async () => {
+    // Meetings are always editable (the owner's decision), as in the API.
+    startLightDemo(ADMIN);
+    const ahead = daysAhead(2, 10);
+    const created = (
+      await call('POST', '/api/calendar/meetings', {
+        title: 'Demo review',
+        startUtc: ahead.toISOString(),
+        endUtc: new Date(ahead.getTime() + 3600_000).toISOString(),
+        attendeeUserIds: [STAFF.id],
+      })
+    ).body;
+    const back = weekdayBack(10);
+    const change = (meeting: {lastUpdated: string}, title: string) => ({
+      title,
+      startUtc: back.toISOString(),
+      endUtc: new Date(back.getTime() + 3600_000).toISOString(),
+      attendeeUserIds: [STAFF.id],
+      expectedLastUpdated: meeting.lastUpdated,
+    });
+    const moved = await call('PUT', `/api/calendar/meetings/${created.id}`, change(created, 'Demo review'));
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({startUtc: back.toISOString(), canEdit: true, canReply: false});
+    const renamed = await call('PUT', `/api/calendar/meetings/${created.id}`, change(moved.body, 'Demo review, notes added'));
+    expect(renamed.body).toMatchObject({title: 'Demo review, notes added', canEdit: true});
+
+    // Its attendee, who can arrange meetings too, didn't organise it.
+    db().user = STAFF.username;
+    expect((await call('GET', `/api/calendar/meetings/${created.id}`)).body.canEdit).toBe(false);
+    expect((await call('PUT', `/api/calendar/meetings/${created.id}`, change(renamed.body, 'x'))).status).toBe(403);
+    expect((await call('DELETE', `/api/calendar/meetings/${created.id}`)).status).toBe(403);
+
+    db().user = ADMIN.username;
+    expect((await call('DELETE', `/api/calendar/meetings/${created.id}`)).status).toBeLessThan(300);
+    expect(db().meetings.some((m) => m.id === created.id)).toBe(false);
   });
 
   it('refuses a meeting to someone who can’t arrange them, and lets them reply to one', async () => {

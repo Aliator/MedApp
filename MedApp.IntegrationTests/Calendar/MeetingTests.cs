@@ -194,6 +194,34 @@ public sealed class MeetingTests : IntegrationTest
     }
 
     [Test]
+    public async Task UpdateAndCancelMeeting_AfterItsDay_ItsOrganiserStillCan_AndNobodyElse()
+    {
+        // Meetings are always editable: once their day has passed, the organiser still changes and cancels them.
+        var meeting = await CreateMeetingAsync(UkAt(_day, 9), UkAt(_day, 10), _staff.UserId);
+        var secondAdmin = await CreateStaffAsync(AdminRole, UserRole);
+        MoveClockPast(UkAt(_day.AddDays(1), 9));
+
+        var seen = await (await _admin.GetAsync($"/api/calendar/meetings/{meeting.Id}")).ReadAsAsync<MeetingResponse>();
+        seen.CanEdit.Should().BeTrue();
+        (await (await secondAdmin.Client.PutAsJsonAsync($"/api/calendar/meetings/{meeting.Id}",
+                Change(seen, UkAt(_day, 11), UkAt(_day, 12), _staff.UserId)))
+            .ReadAsAsync<ProblemDetails>(HttpStatusCode.Forbidden)).Title.Should().Be(MeetingLimits.OnlyOrganiserChanges);
+
+        var changed = await (await _admin.PutAsJsonAsync($"/api/calendar/meetings/{meeting.Id}",
+                Change(seen, UkAt(_day, 11), UkAt(_day, 12), _staff.UserId)))
+            .ReadAsAsync<MeetingResponse>();
+        changed.StartUtc.Should().Be(UkAt(_day, 11));
+        changed.CanEdit.Should().BeTrue();
+        (await GetCalendarAsync(_staff.Client, _staff.UserId, _day)).Meetings.Should().ContainSingle()
+            .Which.StartUtc.Should().Be(UkAt(_day, 11));
+
+        (await (await secondAdmin.Client.DeleteAsync($"/api/calendar/meetings/{meeting.Id}"))
+            .ReadAsAsync<ProblemDetails>(HttpStatusCode.Forbidden)).Title.Should().Be(MeetingLimits.OnlyOrganiserCancels);
+        await (await _admin.DeleteAsync($"/api/calendar/meetings/{meeting.Id}")).ShouldHaveStatusAsync(HttpStatusCode.NoContent);
+        await (await _admin.GetAsync($"/api/calendar/meetings/{meeting.Id}")).ShouldHaveStatusAsync(HttpStatusCode.NotFound);
+    }
+
+    [Test]
     public async Task UpdateMeeting_AnAttendeeWhoseAccountHasGone_DropsThemRatherThanRefusing()
     {
         // A meeting already under way when an attendee's account goes keeps them: only meetings to come lose them.

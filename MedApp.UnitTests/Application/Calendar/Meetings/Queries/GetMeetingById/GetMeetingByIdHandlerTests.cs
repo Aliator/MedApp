@@ -49,14 +49,15 @@ public sealed class GetMeetingByIdHandlerTests : MeetingHandlerTestBase
     }
 
     [Test]
-    public async Task Handle_MeetingOnAPastDay_CantBeChangedEvenByAnAdmin()
+    public async Task Handle_MeetingOnAPastDay_CanStillBeChangedByItsOrganiserOnly()
     {
+        // Meetings are always editable, but still only by their organiser (the admin organised this one).
         var friday = Today.AddDays(-3);
         GivenMeeting(NewMeeting(At(friday, 10), At(friday, 11)));
+        var secondAdmin = AdminActor with { UserId = Guid.Parse("0000000d-0000-0000-0000-0000000000a2"), Username = "second.admin" };
 
-        var response = await _handler.Handle(new GetMeetingByIdQuery(MeetingId, AdminActor), Token);
-
-        response.CanEdit.Should().BeFalse();
+        (await _handler.Handle(new GetMeetingByIdQuery(MeetingId, AdminActor), Token)).CanEdit.Should().BeTrue();
+        (await _handler.Handle(new GetMeetingByIdQuery(MeetingId, secondAdmin), Token)).CanEdit.Should().BeFalse();
     }
 
     [Test]

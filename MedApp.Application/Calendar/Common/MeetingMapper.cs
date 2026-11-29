@@ -12,10 +12,9 @@ public static class MeetingMapper
 
     /// <summary>
     /// A meeting as <paramref name="viewer"/> sees it, with the usernames given (a deleted account's is null), its
-    /// attendees by username with their replies. Its organiser can change it (holding <c>ArrangeMeetings</c>) unless it's on
-    /// a day before today; the viewer
-    /// can reply if they're going and it hasn't ended (<see cref="MeetingReplies.CanReply"/>), and sees their own
-    /// reply (<c>MyReply</c>).
+    /// attendees by username with their replies. Its organiser can change or cancel it (holding <c>ArrangeMeetings</c>)
+    /// whenever it is, past ones included (meetings are always editable); the viewer can reply if they're going and it
+    /// hasn't ended (<see cref="MeetingReplies.CanReply"/>), and sees their own reply (<c>MyReply</c>).
     /// </summary>
     public static MeetingResponse ToResponse(
         Meeting meeting,
@@ -46,7 +45,7 @@ public static class MeetingMapper
                 .ThenBy(a => a.Username, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(a => a.UserId)
                 .ToList(),
-            CanEdit = viewer.CanArrangeMeetings && meeting.OrganiserUserId == viewer.UserId && date >= UkTime.DateOf(nowUtc),
+            CanEdit = viewer.CanArrangeMeetings && meeting.OrganiserUserId == viewer.UserId,
             MyReply = MeetingReplies.ReplyOf(meeting, viewer.UserId)?.ToString(),
             CanReply = MeetingReplies.CanReply(meeting, viewer.UserId, nowUtc),
             IsMdt = meeting.IsMdt,

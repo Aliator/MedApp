@@ -14,6 +14,7 @@ using MedApp.Domain.Notifications;
 using MedApp.Domain.Pathways.PatientPathways;
 using MedApp.Domain.Specimens;
 using MedApp.UnitTests.Common.Constants;
+using MedApp.UnitTests.Common.Fixtures;
 using Moq;
 using static MedApp.UnitTests.Common.Constants.PathwaysTestConstants;
 using static MedApp.UnitTests.Common.Constants.SpecimensTestConstants;
@@ -185,6 +186,69 @@ public sealed class RecordSpecimenHandlerTests : SpecimenTestBase
         var act = () => Handler.Handle(Command(CreatePathway(Status.InProgress)), Cts.Token);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // The team walls: a sample is the pathway's own team's to record (as consent, and the stage's CanRecordSpecimen).
+
+    private static readonly Guid Dermatology = Guid.Parse("5bec0000-0000-4000-8000-0000000000d1");
+    private static readonly Guid Gynaecology = Guid.Parse("5bec0000-0000-4000-8000-0000000000d2");
+
+    /// <summary>The handler behind the real team walls, over <paramref name="walls"/>' grants.</summary>
+    private RecordSpecimenHandler HandlerBehind(TeamWallsTestBoundary walls) =>
+        new(Pathways.Object, Repository.Object, Holders.Object, Identity.Object, QrCodes.Object, Options, walls.Boundary, Teams.Object, Access.Object, Clock);
+
+    /// <summary>A Gynaecology pathway at its first stage, with its owner's grant.</summary>
+    private PatientPathway GynaecologyPathway(TeamWallsTestBoundary walls)
+    {
+        var pathway = GivenPathway(CreatePathway(Status.InProgress));
+        pathway.TeamId = Gynaecology;
+        walls.Grants.Add(MedApp.Domain.Teams.PathwayAccess.Owner(pathway.Id, pathway.PatientId, Gynaecology, Now));
+        return pathway;
+    }
+
+    private RecordSpecimenCommand CommandBy(PatientPathway pathway, params Guid[] teams) =>
+        Command(pathway) with { Actor = Nurse with { Scope = TeamWallsTestBoundary.StaffIn(Nurse.UserId, teams) } };
+
+    [Test]
+    public async Task Handle_AnotherTeamsPathwayNotSeen_Throws404AsIfItWerentThere_AndIsRecorded()
+    {
+        var walls = new TeamWallsTestBoundary();
+        var pathway = GynaecologyPathway(walls);
+
+        var act = () => HandlerBehind(walls).Handle(CommandBy(pathway, Dermatology), Cts.Token);
+
+        await act.Should().ThrowAsync<NotFoundException>()
+            .WithMessage(MedApp.Application.Pathways.Common.PathwayRepositoryExtensions.NotFoundMessage(pathway.Id));
+        walls.ShouldHaveRefused(MedApp.Application.Common.Teams.TeamWalls.PathwayTarget, pathway.Id);
+        Added.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task Handle_AnotherTeamsPathwaySeen_LikeTheLabOncePassedIt_Throws409WithoutRecording()
+    {
+        // The lab sees the pathway once a first sample has passed it there, but it's still the clinic's to record on.
+        var walls = new TeamWallsTestBoundary();
+        var pathway = GynaecologyPathway(walls);
+        walls.Grants.Add(MedApp.Domain.Teams.PathwayAccess.StageOwner(pathway.Id, pathway.PatientId, Lab.Id, Now));
+
+        var act = () => HandlerBehind(walls).Handle(CommandBy(pathway, Lab.Id), Cts.Token);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage(MedApp.Application.Common.Teams.TeamWalls.NotYourTeams(null));
+        Added.Should().BeEmpty();
+        SavedAudit.Should().BeEmpty();
+        Repository.Verify(r => r.NextNumberAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Handle_OwnTeamsPathway_IsRecordedInItsTeam()
+    {
+        var walls = new TeamWallsTestBoundary();
+        var pathway = GynaecologyPathway(walls);
+
+        await HandlerBehind(walls).Handle(CommandBy(pathway, Gynaecology), Cts.Token);
+
+        Added.Should().ContainSingle().Which.Should().BeEquivalentTo(new { TeamId = Gynaecology, RequestingTeamId = (Guid?)Gynaecology });
+        walls.Activity.Once.Should().BeEmpty();
     }
 
     [Test]

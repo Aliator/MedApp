@@ -78,17 +78,21 @@ public sealed class MeetingMapperTests
         MeetingMapper.ToResponse(theirs, Usernames, AdminActor, Now).CanEdit.Should().BeFalse();
     }
 
+    // Meetings are always editable: its organiser can change or cancel one whenever it is, past days included.
     [TestCase(true, 0, true)]
     [TestCase(true, 7, true)]
-    [TestCase(true, -3, false)]
+    [TestCase(true, -3, true)]
+    [TestCase(true, -400, true)]
     [TestCase(false, 7, false)]
     [TestCase(false, 0, false)]
-    public void ToResponse_CanEdit_OnlyAnAdminFromToday(bool isAdmin, int daysFromToday, bool canEdit)
+    [TestCase(false, -3, false)]
+    public void ToResponse_CanEdit_ItsOrganiserWheneverItIs_NobodyElse(bool isOrganiser, int daysFromToday, bool canEdit)
     {
         var date = Today.AddDays(daysFromToday);
         var meeting = NewMeeting(At(date, 10), At(date, 11));
 
-        MeetingMapper.ToResponse(meeting, Usernames, isAdmin ? AdminActor : StaffActor, Now).CanEdit.Should().Be(canEdit);
+        // The admin organised it; calendar.staff didn't.
+        MeetingMapper.ToResponse(meeting, Usernames, isOrganiser ? AdminActor : StaffActor, Now).CanEdit.Should().Be(canEdit);
     }
 
     [Test]
