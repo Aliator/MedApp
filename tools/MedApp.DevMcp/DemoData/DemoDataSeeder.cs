@@ -16,7 +16,7 @@ public sealed record DemoSeedOptions(int Seed, DateTime NowUtc, IReadOnlyCollect
 
 /// <summary>
 /// Fills a database with the light demo's clinic (<c>MedApp.Web/src/demo</c>): Dermatology,
-/// the Eye clinic and the lab, the same people, templates, patients and pathways at the same points, replayed through the app's own
+/// the Eye clinic, Lower limb biomechanics and the lab, the same people, templates, patients and pathways at the same points, replayed through the app's own
 /// handlers by the people who did the work (staff in their teams; the admin only sets up), so the audit trails,
 /// notifications, grants and gates are the app's. Dates are relative to the day it runs, as the light demo's are. It runs
 /// with a service provider of its own (<see cref="SeedServices"/>), whose clock and activity actor it moves. What's in it:
@@ -54,6 +54,7 @@ public static partial class DemoDataSeeder
         var (mdtToday, mdtAhead) = await DemoClinic.CreateMeetingsAsync(seed);
         await DemoStory.RunAsync(seed);
         await DemoEyeClinic.RunAsync(seed);
+        await DemoLowerLimb.RunAsync(seed);
         await DemoLab.CreateAsync(seed);
         await DemoClinic.CreateMdtListsAsync(seed, mdtToday, mdtAhead);
         await DemoSetup.CreateCalendarSetupAsync(seed);

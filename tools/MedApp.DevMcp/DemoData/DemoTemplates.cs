@@ -81,7 +81,7 @@ public sealed record ReviewedClinic(string Team, IReadOnlyList<ReviewedTemplate>
 
 /// <summary>
 /// The clinics' reviewed templates mapped onto the model, as the light demo maps them (<c>MedApp.Web/src/demo/clinicTemplates.ts</c>);
-/// every clinic's go through this same code (<see cref="Clinics"/>: Dermatology, then the Eye clinic):
+/// every clinic's go through this same code (<see cref="Clinics"/>: Dermatology, the Eye clinic, then Lower limb biomechanics):
 /// <list type="bullet">
 /// <item>An assessment or a lab result is a choice node (<see cref="StageChoiceKind"/>), its outcomes the outcomes; a lab
 /// stage is the lab's (<see cref="PathwayTemplateMap.OwnerTeamId"/>); the visit, the letter (a final letter to the GP is a
@@ -103,7 +103,7 @@ public static class DemoTemplates
     public const string CarePlan = "Agree care plan";
 
     /// <summary>Every clinic with reviewed templates, in the order the stage library takes their stages.</summary>
-    public static IReadOnlyList<ReviewedClinic> Clinics => [DemoDermatology.Clinic, DemoOphthalmology.Clinic];
+    public static IReadOnlyList<ReviewedClinic> Clinics => [DemoDermatology.Clinic, DemoOphthalmology.Clinic, DemoLowerLimb.Clinic];
 
     /// <summary>
     /// The stage library: the shared care plan definition, then one per stage name of every clinic's templates (their

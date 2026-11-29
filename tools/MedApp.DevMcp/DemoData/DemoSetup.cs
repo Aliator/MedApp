@@ -39,7 +39,7 @@ namespace MedApp.DevMcp.DemoData;
 /// The clinic's setup, as the light demo's setup slice has it (<c>MedApp.Web/src/demo/slices/setup.ts</c>, with the
 /// lab's catalogue, hospitals, consent forms and letter templates from the other slices), made through the app's own
 /// commands by the admin (or the person whose calendar it is): sites and rooms with their hours, the GP practice
-/// directory, activity types, closed days, the Dermatology and Eye clinic teams, the stage library and its templates, specimen types,
+/// directory, activity types, closed days, the Dermatology, Eye clinic and Lower limb biomechanics teams, the stage library and its templates, specimen types,
 /// lab tests, hospitals, consent forms, letter templates, working hours, calendar templates, monitoring rules and
 /// clinic sessions. All synthetic: invented sites and practices, <c>ZZ</c> postcodes, Ofcom's drama numbers.
 /// </summary>
@@ -130,13 +130,16 @@ public static class DemoSetup
         foreach (var unused in CalendarActivityTypeConfiguration.Seeded.Where(s => s.Name is not (Lunch or AdminTime)))
             await seed.Send(at, admin, new SetActivityTypeArchivedCommand(unused.Id, true), $"archive {unused.Name}");
 
-        // The teams: the two clinics, Dermatology and the Eye clinic (with the same waiting-time targets), beside the lab
-        // every database has. General, which every database starts with, is archived: the demo has its clinics and the lab.
+        // The teams: the three clinics, Dermatology, the Eye clinic and Lower limb biomechanics (with the same waiting-time
+        // targets), beside the lab every database has. General, which every database starts with, is archived: the demo
+        // has its clinics and the lab.
         at = t.Ago(120, 9, 0);
         var dermatology = await seed.Send(at, admin, new CreateTeamCommand(DemoPeople.Dermatology, 14, 28, 63, 126), "add Dermatology");
         seed.Teams[DemoPeople.Dermatology] = dermatology.Id;
         var eyeClinic = await seed.Send(at.AddMinutes(2), admin, new CreateTeamCommand(DemoPeople.EyeClinic, 14, 28, 63, 126), "add the Eye clinic");
         seed.Teams[DemoPeople.EyeClinic] = eyeClinic.Id;
+        var lowerLimb = await seed.Send(at.AddMinutes(3), admin, new CreateTeamCommand(DemoPeople.LowerLimb, 14, 28, 63, 126), "add Lower limb biomechanics");
+        seed.Teams[DemoPeople.LowerLimb] = lowerLimb.Id;
         var generalVersion = await seed.Db(db => db.Teams.Where(x => x.Id == Team.GeneralId).Select(x => x.Version).SingleAsync(seed.Ct));
         await seed.Send(at.AddMinutes(1), admin, new SetTeamArchivedCommand(Team.GeneralId, true, generalVersion), "archive General");
         await DemoPeople.AddMembershipsAsync(seed, at.AddMinutes(5));
@@ -192,8 +195,8 @@ public static class DemoSetup
         await seed.Send(t.Ago(90), admin, new SetStaffHoursCommand(DemoPeople.Hallworth.Id,
             new[] { "Tuesday", "Wednesday", "Thursday" }.Select(d => new StaffHoursDay(d, new TimeOnly(9, 0), new TimeOnly(17, 0), Site.MainSiteId)).ToList(), calendar), "set Tom Hallworth's hours");
 
-        // Seeded at a weekend, the centre and the four demo accounts work it, so their calendars have today (the light
-        // demo's weekendCover).
+        // Seeded at a weekend, the centre and the demo accounts work it, so their calendars have today (the light demo's
+        // weekendCover; Mia Castell too, whose weekend clinic the light demo has).
         if (t.IsWeekend)
         {
             string[] weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -201,7 +204,7 @@ public static class DemoSetup
             await seed.Send(t.Ago(7), admin, new SetSiteHoursCommand(Site.MainSiteId,
                 weekdays.Select(d => new SiteHoursDay(d, new TimeOnly(8, 0), new TimeOnly(18, 0)))
                     .Concat(weekend.Select(d => new SiteHoursDay(d, new TimeOnly(9, 0), new TimeOnly(13, 0)))).ToList()), "open the centre at the weekend");
-            foreach (var person in new[] { DemoPeople.Admin, DemoPeople.Thornbury, DemoPeople.Aldous, DemoPeople.Varma })
+            foreach (var person in new[] { DemoPeople.Admin, DemoPeople.Thornbury, DemoPeople.Aldous, DemoPeople.Varma, DemoPeople.Castell })
                 await seed.Send(t.Ago(7), admin, new SetStaffHoursCommand(person.Id,
                     weekdays.Select(d => new StaffHoursDay(d, new TimeOnly(8, 0), new TimeOnly(18, 0), Site.MainSiteId))
                         .Concat(weekend.Select(d => new StaffHoursDay(d, new TimeOnly(9, 0), new TimeOnly(13, 0), Site.MainSiteId))).ToList(), calendar),
@@ -246,8 +249,8 @@ public static class DemoSetup
     }
 
     /// <summary>
-    /// The stage library and the clinics' templates (<see cref="DemoTemplates"/>: Dermatology's and the Eye clinic's, each
-    /// in its own team), written as an admin set them up before the first pathway: one definition per stage name, each
+    /// The stage library and the clinics' templates (<see cref="DemoTemplates"/>: Dermatology's, the Eye clinic's and Lower
+    /// limb biomechanics', each in its own team), written as an admin set them up before the first pathway: one definition per stage name, each
     /// template's stages, links and addable branches.
     /// </summary>
     private static async Task CreateTemplatesAsync(DemoSeed seed)

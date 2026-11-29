@@ -1,14 +1,15 @@
 import type {DemoAccount} from './backend';
 
 /**
- * The four accounts the walkthrough uses and the login page offers first, in this order (as the light demo's,
- * `src/demo/accounts.ts`): the admin, Dermatology's clinic admin, the lab, and the Eye clinic's clinic admin.
+ * The demo accounts the login page offers first, in this order (the walkthrough uses the first three): the admin,
+ * Dermatology's clinic admin, the lab, the Eye clinic's clinic admin, and after it Lower limb biomechanics' clinic
+ * admin, as the light demo's login page lists them (`src/demo/accounts.ts`, `DEMO_ACCOUNTS`).
  */
-export const DEMO_USERNAMES = ['admin', 'n.thornbury', 'r.aldous', 's.varma'] as const;
+export const DEMO_USERNAMES = ['admin', 'n.thornbury', 'r.aldous', 's.varma', 'm.castell'] as const;
 
 const CLINIC_ADMIN = ' (clinic admin)';
 
-/** The four demo accounts first (those the database has), then everyone else by name. */
+/** The demo accounts first (those the database has), then everyone else by name. */
 export function orderAccounts(accounts: readonly DemoAccount[]): {demo: DemoAccount[]; others: DemoAccount[]} {
   const demo = DEMO_USERNAMES.map((username) => accounts.find((a) => a.username === username)).filter((a): a is DemoAccount => !!a);
   const others = accounts.filter((a) => !demo.includes(a)).sort((a, b) => a.fullName.localeCompare(b.fullName));
