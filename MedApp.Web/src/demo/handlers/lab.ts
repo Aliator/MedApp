@@ -21,8 +21,8 @@ import {
 import {canOpenCaseFor, caseOfSample, clockOf, openCaseOnReceipt, registerLabCases} from './labCases';
 import {isAwaitingResult, registerResults} from './labResults';
 import {registerLabTests} from './labTests';
-import {findPathway, isCurrentStage} from './pathways';
-import {canSeeRecord, labTeamId, myScope, passToLab, refuseAcrossWall, type TeamScope} from './teamWalls';
+import {isCurrentStage, pathwayToChange} from './pathways';
+import {canChangePathway, canSeeRecord, labTeamId, myScope, passToLab, refuseAcrossWall, type TeamScope} from './teamWalls';
 
 /**
  * Specimens, the samples page and specimen types (lab tests: `labTests.ts`; results: `labResults.ts`), a simplified copy of the API's
@@ -115,10 +115,15 @@ function whyCantTake(pathway: DemoPathway, stage: DemoStage): string | null {
   return editable ? null : 'A sample can only be recorded at a stage being worked on. Finish the stages before it first.';
 }
 
-/** Whether the signed-in person can record a specimen at this stage (the stage's `canRecordSpecimen`). */
+/**
+ * Whether the signed-in person can record a specimen at this stage (the stage's `canRecordSpecimen`): only the pathway's
+ * own team, as the API (the lab, once passed the pathway, reads it but doesn't record on it).
+ */
 export function canRecordSpecimen(pathway: DemoPathway, stage: DemoStage): boolean {
   const flags = patientFlags(pathway.patientId);
-  return can('RecordSpecimens') && !flags.isRestricted && !flags.isAnonymised && whyCantTake(pathway, stage) === null;
+  return (
+    can('RecordSpecimens') && canChangePathway(pathway) && !flags.isRestricted && !flags.isAnonymised && whyCantTake(pathway, stage) === null
+  );
 }
 
 /**
@@ -520,7 +525,8 @@ export function registerLab() {
   on('post', '/api/pathways/{id}/specimens', ({params, body}) => {
     const viewer = me();
     requirePermission('RecordSpecimens');
-    const pathway = findPathway(params.id);
+    // The pathway's own team records it: behind the wall a 404, seen but another team's (the lab) a 409.
+    const pathway = pathwayToChange(params.id);
     if (!body.stageId) return invalid({stageId: ['Choose the stage that took the sample.']});
     const stage = pathway.stages.find((s) => s.id === body.stageId);
     if (!stage) return notFound('The stage');

@@ -119,7 +119,7 @@ public sealed class SpecimenTests : IntegrationTest
     }
 
     [Test]
-    public async Task Record_ByAdmin_Is403_ByTheLabBeforeItsPassed_Is404_ByANurse_Works()
+    public async Task Record_ByAdmin_Is403_ByTheLab_Is404BeforeItsPassedAnd409After_ByANurse_Works()
     {
         var pathway = await CreatePatientWithPathwayAsync(_admin);
 
@@ -130,6 +130,12 @@ public sealed class SpecimenTests : IntegrationTest
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await SpecimenApi.PostRecordAsync(_nurse.Client, pathway, _type.Id, _laboratory.Id, _clinician.UserId))
             .StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // Passed to the lab with that sample, the lab reads the pathway, but recording one is the pathway's team's.
+        (await SpecimenApi.PostRecordAsync(_lab.Client, pathway, _type.Id, _laboratory.Id, _clinician.UserId))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var seen = await (await _lab.Client.GetAsync($"/api/pathways/patient-pathways/{pathway.Id}")).ReadAsAsync<PatientPathwayResponse>();
+        seen.Stages[0].CanRecordSpecimen.Should().BeFalse();
     }
 
     [Test]
