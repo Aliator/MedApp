@@ -32,6 +32,7 @@ public sealed class DeletePatientHandlerActivityTests
         _fixture.Inject(new Mock<MedApp.Application.Results.Repositories.IResultRepository>().Object);
         _fixture.Inject(new Mock<MedApp.Application.DataRequests.Repositories.IDataRequestRepository>().Object);
         _fixture.Inject(new Mock<MedApp.Application.Lab.Repositories.ILabCaseRepository>().Object);
+        _fixture.Inject(new Mock<MedApp.Application.Orthotics.Repositories.IOrthoticRepository>().Object);
     }
 
     [Test]

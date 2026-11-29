@@ -121,4 +121,7 @@ public sealed record PatientRecord
 
     /// <summary>The patient's data requests (subject access), in any status, oldest received first, with what was withheld.</summary>
     public IReadOnlyList<Domain.DataRequests.DataRequest> DataRequests { get; init; } = [];
+
+    /// <summary>The custom orthotics made for the patient, oldest made first, with their teams.</summary>
+    public IReadOnlyList<Domain.Orthotics.CustomOrthotic> Orthotics { get; init; } = [];
 }

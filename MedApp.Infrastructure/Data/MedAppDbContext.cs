@@ -73,6 +73,7 @@ public sealed class MedAppDbContext(DbContextOptions<MedAppDbContext> options)
     public DbSet<MedApp.Domain.Results.Result> Results => Set<MedApp.Domain.Results.Result>();
     public DbSet<ConsentForm> ConsentForms => Set<ConsentForm>();
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+    public DbSet<MedApp.Domain.Orthotics.CustomOrthotic> CustomOrthotics => Set<MedApp.Domain.Orthotics.CustomOrthotic>();
     public DbSet<DataRequest> DataRequests => Set<DataRequest>();
     public DbSet<DataRequestWithheldItem> DataRequestWithheldItems => Set<DataRequestWithheldItem>();
 

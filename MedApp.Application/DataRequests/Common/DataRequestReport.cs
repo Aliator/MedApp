@@ -299,6 +299,14 @@ public static class DataRequestReport
                     c.StatusDetail);
             md.AppendLine();
         }
+
+        if (export.Orthotics.Count > 0)
+        {
+            Heading(md, "Custom orthotics");
+            foreach (var o in export.Orthotics)
+                Bullet(md, $"{o.Name}, made {Words.Date(o.MadeOn)}{(o.TeamName is { } team ? $" by {team}" : "")}: {Words.Humanise(o.Status)}", null);
+            md.AppendLine();
+        }
     }
 
     private static void WriteFiles(StringBuilder md, PatientExportResponse export, Inputs inputs)

@@ -111,6 +111,22 @@ public sealed class PatientExportResponse
     /// date and any extension, the clinician review (what was withheld, and why) and how each ended.
     /// </summary>
     public List<ExportedDataRequestResponse> DataRequests { get; set; } = [];
+
+    /// <summary>The custom orthotics made for the patient, oldest made first: what each is, when it was made and its status.</summary>
+    public List<ExportedOrthoticResponse> Orthotics { get; set; } = [];
+}
+
+/// <summary>A custom orthotic in a patient's export: everything it holds, with staff by username only.</summary>
+public sealed class ExportedOrthoticResponse
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public DateOnly MadeOn { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? TeamName { get; set; }
+    public string? RecordedBy { get; set; }
+    public DateTime RecordedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
 }
 
 /// <summary>A data request in a patient's export: everything it holds, with staff by username only.</summary>

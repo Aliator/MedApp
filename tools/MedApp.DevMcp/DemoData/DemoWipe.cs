@@ -49,6 +49,8 @@ public static class DemoWipe
                 await db.DataRequests.ExecuteDeleteAsync(cancellationToken);
                 // Consent records hold their patients, pathways and forms (foreign keys), so they go first.
                 await db.ConsentRecords.ExecuteDeleteAsync(cancellationToken);
+                // Custom orthotics hold their patients and teams (foreign keys).
+                await db.CustomOrthotics.ExecuteDeleteAsync(cancellationToken);
                 await db.ConsentForms.ExecuteDeleteAsync(cancellationToken);
                 // Results hold their patients, pathways and specimens, and specimens their pathways, types and labs
                 // (foreign keys), so they go first.

@@ -93,7 +93,8 @@ public abstract class TeamLeakTest : IntegrationTest
         Guid HospitalRequestId,
         Guid HospitalPatientId,
         Guid ClinicSessionId,
-        Guid SessionAppointmentId)
+        Guid SessionAppointmentId,
+        Guid OrthoticId)
     {
         /// <summary>Team A's record IDs that B must never be given (the patient is centre-wide, so isn't one), by what each is.</summary>
         public IReadOnlyDictionary<Guid, string> Named => new Dictionary<Guid, string>
@@ -103,6 +104,7 @@ public abstract class TeamLeakTest : IntegrationTest
             [AttachmentId] = "file", [ResultId] = "result", [LetterId] = "letter", [ConsentRecordId] = "consent record",
             [MdtItemId] = "MDT item", [ConsultId] = "consult", [SpecimenId] = "sample", [LabCaseId] = "lab case",
             [HospitalRequestId] = "hospital request", [SessionAppointmentId] = "appointment in a clinic session",
+            [OrthoticId] = "custom orthotic",
             [PrivatePathway.Stages[0].Id] = "private stage 1", [PrivatePathway.Stages[1].Id] = "private stage 2",
             [SharedPathway.Stages[0].Id] = "shared stage 1", [SharedPathway.Stages[1].Id] = "shared stage 2",
         };
@@ -212,6 +214,12 @@ public abstract class TeamLeakTest : IntegrationTest
             PathwayId = privatePathway.Id, MeetingId = meeting.Id, Question = $"{Private} MDT question",
         })).ReadAsAsync<MdtItemResponse>(HttpStatusCode.Created);
 
+        // Team A's custom orthotic for the patient (no pathway: its own team's).
+        var orthotic = await (await a.Client.PostAsJsonAsync($"/api/patients/{patient.Id}/orthotics", new MedApp.Contracts.Orthotics.RecordOrthoticRequest
+        {
+            Name = $"{Private} orthotic", MadeOn = UkToday, Status = "InUse",
+        })).ReadAsAsync<MedApp.Contracts.Orthotics.OrthoticResponse>(HttpStatusCode.Created);
+
         // A consult to C, replied to and closed.
         var consult = await (await a.Client.PostAsJsonAsync("/api/consults", new RequestConsultRequest
         {
@@ -254,7 +262,7 @@ public abstract class TeamLeakTest : IntegrationTest
             teamA, teamB, teamC, a, b, c, lab, patient.Id, template.Id, privatePathway, note.Id, asked.DeletionRequestId!.Value,
             await GetPathwayAsync(a.Client, shared.Id), referral.Id, appointment.Id, file.Id, result.Id, letter.Id,
             letter.Recipients[0].Id, consent.Id, meeting.Id, item.Id, consult.Id, sample.Id, sample.Number, labCase.Id,
-            labCase.Steps[0].Id, request.Id, request.PatientId, session.Id, requested.Id);
+            labCase.Steps[0].Id, request.Id, request.PatientId, session.Id, requested.Id, orthotic.Id);
     }
 
     private static async Task<Guid> CreateTeamAsync(HttpClient admin, string name) =>
@@ -301,6 +309,8 @@ public abstract class TeamLeakTest : IntegrationTest
                 (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM LabCases),
                 (SELECT COUNT(*) FROM LabCaseSteps),
                 (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM HospitalRequests),
+                (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM CustomOrthotics WHERE TeamId = {world.TeamA}),
+                (SELECT COUNT(*) FROM CustomOrthotics WHERE TeamId = {world.TeamA}),
                 (SELECT COUNT(*) FROM PatientPathwayAuditEntries WHERE TeamId = {world.TeamA})) AS Value
             """).SingleAsync());
 
@@ -329,6 +339,7 @@ public abstract class TeamLeakTest : IntegrationTest
                 _ when name == "stepId" => w.LabCaseStepId,
                 _ when name == "pathwayId" => w.PrivatePathway.Id,
                 _ when name == "meetingId" => w.MeetingId,
+                _ when name == "orthoticId" => w.OrthoticId,
                 _ when url.StartsWith("/api/pathways/patient-pathways/") => w.PrivatePathway.Id,
                 _ when url.StartsWith("/api/pathways/note-deletion-requests/") => w.NoteDeletionRequestId,
                 _ when url.StartsWith("/api/pathways/{id") && url.EndsWith("/specimens") => w.SharedPathway.Id,

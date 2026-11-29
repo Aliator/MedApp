@@ -1,3 +1,4 @@
+using MedApp.Application.Orthotics.Commands.RecordOrthotic;
 using MedApp.Domain.Pathways.PatientPathways;
 using static MedApp.DevMcp.DemoData.DemoPatients;
 using static MedApp.DevMcp.DemoData.DemoReplay;
@@ -8,8 +9,8 @@ namespace MedApp.DevMcp.DemoData;
 /// <summary>
 /// Lower limb biomechanics, as the light demo has it (<c>MedApp.Web/src/demo/lowerLimb.ts</c>, 24 November 2026): its
 /// one template, mapped onto the model by <see cref="DemoTemplates"/> as the other clinics' are, and Mia Castell's
-/// pathway for Joel Brannock, replayed through the app's handlers as <see cref="DemoStory"/> replays Dermatology's. The
-/// light demo's custom orthotics card has no API, so it stays in the light demo.
+/// pathway for Joel Brannock, replayed through the app's handlers as <see cref="DemoStory"/> replays Dermatology's, with
+/// his custom orthotics (<see cref="Orthotics"/>, the light demo's <c>ORTHOTICS</c>).
 /// </summary>
 public static class DemoLowerLimb
 {
@@ -65,5 +66,35 @@ public static class DemoLowerLimb
         var day = t.IsOpen(t.Today) && DemoTimeline.At(t.Today, 10, 0) > t.NowUtc ? t.Today : t.OpenDayAhead(1);
         await VisitAsync(seed, joel, Fitting, mia, DemoTimeline.At(day, 10, 0), 30, ProcedureRoom, casting.AddMinutes(40), attended: false);
         seed.Stories[JoelBrannock] = joel;
+        await RecordOrthoticsAsync(seed, joel, casting);
+    }
+
+    /// <summary>
+    /// Joel's custom orthotics, as the light demo's <c>ORTHOTICS</c> (newest first): what each is, how many days before today
+    /// it was made (null: on his casting day, still being made) and its status.
+    /// </summary>
+    public static readonly (string Name, int? DaysAgo, string Status)[] Orthotics =
+    [
+        ("Full-length polypropylene, medial heel skive", null, "BeingMade"),
+        ("Three-quarter EVA, 4° rearfoot post", 524, "InUse"),
+        ("Sports insole, carbon fibre shell", 992, "Replaced"),
+        ("Full-length EVA, first ray cut-out", 1525, "Replaced"),
+    ];
+
+    /// <summary>
+    /// Mia Castell records Joel's orthotics for Lower limb biomechanics: his earlier pairs from his notes when his pathway
+    /// starts (before Triage), and the new pair straight after his casting.
+    /// </summary>
+    private static async Task RecordOrthoticsAsync(DemoSeed seed, StoryPathway joel, DateTime casting)
+    {
+        var t = seed.Timeline;
+        var mia = DemoPeople.Castell;
+        foreach (var (name, daysAgo, status) in Enumerable.Reverse(Orthotics))
+        {
+            var at = daysAgo is null ? casting.AddMinutes(30) : t.Ago(28, 9, 20);
+            var madeOn = daysAgo is { } days ? t.DaysFrom(-days) : Application.Calendar.Common.UkTime.DateOf(casting);
+            await seed.Send(at, mia, new RecordOrthoticCommand(joel.PatientId, name, madeOn, status, seed.TeamId(DemoPeople.LowerLimb), mia.Actor),
+                $"record Joel's orthotic '{name}'");
+        }
     }
 }
