@@ -86,7 +86,9 @@ public static class DemoClinic
     /// lists; the Monday and Friday skin clinics), Ravi Aldous's (cut-up, reporting and lunch daily; Tuesday's and
     /// Thursday's quality checks) and the admin's (lunch daily; Monday's and Thursday's rota planning; Wednesday's
     /// governance review), Saira Varma's (lunch daily; the Monday and Wednesday eye clinics; the Tuesday and Thursday
-    /// cataract and glaucoma lists; Friday's letters), and when seeded at a weekend, that weekend's sessions for the four, each made by its owner, leaving out any that would overlap a visit or meeting
+    /// cataract and glaucoma lists; Friday's letters), Mia Castell's (lunch and the biomechanics clinic daily; Tuesday's
+    /// and Thursday's orthotic prescriptions), and when seeded at a weekend, that weekend's sessions for the five (Mia
+    /// Castell's clinic only: the light demo's lunch and prescriptions are past the weekend's hours), each made by its owner, leaving out any that would overlap a visit or meeting
     /// already in her diary (the app refuses a block over one; the light demo lets them overlap). Then Bea Sandiford's
     /// outreach clinics on the first two open days from today, from after this morning's MDT if she was at it.
     /// </summary>
@@ -97,6 +99,7 @@ public static class DemoClinic
         var ravi = DemoPeople.Aldous;
         var admin = DemoPeople.Admin;
         var saira = DemoPeople.Varma;
+        var mia = DemoPeople.Castell;
         var skipped = 0;
         async Task Block(DemoPerson who, DateOnly date, string type, (int H, int M) from, (int H, int M) to, string? note)
         {
@@ -144,6 +147,11 @@ public static class DemoClinic
                     await Block(saira, date, ProcedureList, (13, 30), (16, 30), "Cataract and glaucoma list");
                 if (day == 4)
                     await Block(saira, date, AdminTime, (14, 0), (15, 0), "Letters");
+
+                await Block(mia, date, Lunch, (12, 30), (13, 15), null);
+                await Block(mia, date, Clinic, (9, 0), (12, 30), "Biomechanics clinic");
+                if (day is 1 or 3)
+                    await Block(mia, date, AdminTime, (14, 0), (15, 30), "Orthotic prescriptions");
             }
 
         if (t.IsWeekend)
@@ -159,6 +167,7 @@ public static class DemoClinic
                     await Block(ravi, date, AdminTime, (11, 0), (13, 0), "Weekend reporting");
                     await Block(admin, date, AdminTime, (9, 30), (12, 0), "Weekend cover");
                     await Block(saira, date, Clinic, (9, 0), (12, 0), "Weekend eye clinic");
+                    await Block(mia, date, Clinic, (9, 0), (12, 30), "Biomechanics clinic");
                 }
 
         // Bea Sandiford is out at a clinic all day today and the next open day, so the tour's team meeting can't have her

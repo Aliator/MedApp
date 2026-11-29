@@ -76,7 +76,7 @@ public sealed class DemoDermatologyTests
     public void Clinic_IsDermatologysTeam()
     {
         DemoDermatology.Clinic.Team.Should().Be(DemoPeople.Dermatology);
-        DemoTemplates.Clinics.Select(c => c.Team).Should().Equal([DemoPeople.Dermatology, DemoPeople.EyeClinic],
+        DemoTemplates.Clinics.Select(c => c.Team).Should().Equal([DemoPeople.Dermatology, DemoPeople.EyeClinic, DemoPeople.LowerLimb],
             "Dermatology's stages come first in the library, so its shared definitions stay as they were");
     }
 
