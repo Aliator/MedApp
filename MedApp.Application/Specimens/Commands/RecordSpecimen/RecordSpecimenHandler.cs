@@ -15,8 +15,10 @@ using Microsoft.Extensions.Options;
 namespace MedApp.Application.Specimens.Commands.RecordSpecimen;
 
 /// <summary>
-/// Records a sample taken: 404 for an unknown pathway or stage, or a pathway behind the viewer's team wall (recorded);
-/// 409 unless the stage can take one now (<see cref="SpecimenWorkflow.WhyCantTake"/>: the record can change, the
+/// Records a sample taken, by the pathway's own team only (the stage's <c>CanRecordSpecimen</c>, as consent): 404 for an
+/// unknown pathway or stage, or a pathway behind the viewer's team wall (recorded); 409 for one the viewer sees but
+/// that's another team's (the lab, a consulted team, an MDT's: <see cref="TeamWalls.NotYourTeams"/>); 409 unless the
+/// stage can take one now (<see cref="SpecimenWorkflow.WhyCantTake"/>: the record can change, the
 /// pathway is open and the stage is being worked on); 400 for a type or test that's archived or missing, a requesting
 /// clinician who can't sign off results, or a taken time in the future or more than 7 days back. A clinic's sample
 /// (MC14): its source, its clinic (the pathway's team) and the test asked for, if any. Its number comes from the SQL
@@ -39,8 +41,8 @@ public sealed class RecordSpecimenHandler(
     {
         var pathway = await pathways.GetByIdAsync(request.PathwayId, cancellationToken)
                       ?? throw new NotFoundException(PathwayRepositoryExtensions.NotFoundMessage(request.PathwayId));
-        // Behind the viewer's team wall: a 404, as one that isn't there (recorded).
-        await boundary.EnsurePathwayVisibleAsync(
+        // Behind the viewer's team wall: a 404, as one that isn't there (recorded); seen but another team's: a 409.
+        await boundary.EnsureCanChangePathwayAsync(
             pathway, request.Actor.Teams, PathwayRepositoryExtensions.NotFoundMessage(request.PathwayId), cancellationToken);
         var stage = pathway.GetStageOrThrow(request.StageId);
 

@@ -23,8 +23,9 @@ public interface IMeetingCommand
 
 /// <summary>
 /// The rules for a meeting: a title of at most 100 characters, notes of at most 500, the working day's rules for its
-/// time (one working day, not a weekend or a closed day, 08:00 to 18:00 UK time, on 5-minute boundaries), and at least
-/// one attendee.
+/// time that hold whoever is going (one day, on 5-minute boundaries, between 06:00 and 23:00 UK time, not a day closed
+/// everywhere: <see cref="WorkingDayRules"/>; each attendee's own days and hours are checked by the handler, under their
+/// locks), and at least one attendee.
 /// </summary>
 public abstract class MeetingValidation<T> : AbstractValidator<T> where T : IMeetingCommand
 {

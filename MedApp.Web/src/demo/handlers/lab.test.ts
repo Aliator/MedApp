@@ -1,4 +1,5 @@
 import {call, startLightDemo} from '../../test/lightDemo';
+import {addOtherClinic, OTHER_CLINIC} from '../../test/otherClinic';
 import {ADMIN, HALLWORTH, LAB, STAFF} from '../accounts';
 import {PATHWAYS, PATIENTS, REFERRALS, TEAMS, TEMPLATES} from '../ids';
 import {LAB_IDS, LAB_TESTS, SPECIMEN_TYPES, RESULTS} from '../slices/lab';
@@ -62,6 +63,22 @@ describe('the light demo’s lab, results and referrals', () => {
     expect(sent.body).toMatchObject({status: 'Sent', courierReference: 'BATCH-1', sentByUsername: STAFF.username});
     expect((await call('POST', `/api/specimens/${id}/received`, {expectedVersion: 2})).status).toBe(403);
     expect((await call('POST', `/api/specimens/${id}/sent`, {expectedVersion: 2})).status).toBe(409);
+  });
+
+  it('records a sample only for the pathway’s own team: another team’s is a 404, or a 409 where it’s seen (the lab)', async () => {
+    addOtherClinic(startLightDemo(STAFF).state);
+    const other = db().pathways.find((p) => p.id === OTHER_CLINIC.pathwayId)!;
+    const sample = (stageId: string) => ({stageId, specimenTypeId: SPECIMEN_TYPES.skinBiopsy, requestingUserId: STAFF.id});
+    expect((await call('POST', `/api/pathways/${other.id}/specimens`, sample(other.stages[0].id))).status).toBe(404);
+
+    // The lab sees the Dermatology pathway at its Histology stage, but only reads it.
+    startLightDemo(LAB);
+    const pathway = (await call('GET', pathwayPath(PATHWAYS.histologyToFinish))).body;
+    const stage = current(pathway);
+    expect(stage).toMatchObject({name: 'Histology', canRecordSpecimen: false});
+    const before = db().specimens.length;
+    expect((await call('POST', `/api/pathways/${PATHWAYS.histologyToFinish}/specimens`, sample(stage.id))).status).toBe(409);
+    expect(db().specimens).toHaveLength(before);
   });
 
   it('tells the requesting clinician when the lab rejects a sample', async () => {

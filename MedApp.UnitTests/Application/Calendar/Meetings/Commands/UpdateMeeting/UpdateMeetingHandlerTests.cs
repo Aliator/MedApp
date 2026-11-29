@@ -274,27 +274,73 @@ public sealed class UpdateMeetingHandlerTests : MeetingHandlerTestBase
         VerifyNotLocked();
     }
 
+    // Meetings are always editable: past ones, and moves to a past day, by the organiser only, with the usual checks.
+
     [Test]
-    public async Task Handle_MeetingOnAPastDay_ThrowsConflictWithoutLocking()
+    public async Task Handle_MeetingOnAPastDay_TheOrganiserChangesIt()
     {
         var friday = Today.AddDays(-3);
         GivenMeeting(NewMeeting(At(friday, 10), At(friday, 11)));
 
-        var act = () => _handler.Handle(Command(), Token);
+        var response = await _handler.Handle(Command(At(friday, 10), At(friday, 11, 30)), Token);
 
-        await act.Should().ThrowAsync<ConflictException>().WithMessage(CalendarGuards.PastDay);
-        VerifyNotLocked();
+        _tracked.Title.Should().Be(OtherTitle);
+        _tracked.EndUtc.Should().Be(At(friday, 11, 30));
+        VerifyLockedOnce(StaffUserId, OtherStaffUserId);
+        Meetings.Verify(r => r.SaveAsync(Token), Times.Once);
+        response.CanEdit.Should().BeTrue();
     }
 
     [Test]
-    public async Task Handle_MovedToAPastDay_ThrowsConflictWithoutLocking()
+    public async Task Handle_MovedToAPastDay_IsSavedAndTellsEachAttendeeWhereTo()
     {
         var friday = Today.AddDays(-3);
 
-        var act = () => _handler.Handle(Command(At(friday, 10), At(friday, 11)), Token);
+        await _handler.Handle(Command(At(friday, 14), At(friday, 15)), Token);
 
-        await act.Should().ThrowAsync<ConflictException>().WithMessage(CalendarGuards.PastDay);
-        VerifyNotLocked();
+        _tracked.StartUtc.Should().Be(At(friday, 14));
+        Meetings.Verify(r => r.SaveAsync(Token), Times.Once);
+        CalendarReads.Should().ContainSingle().Which.From.Should().Be(friday);
+        Sent.Select(s => s.Notification.UserId).Should().BeEquivalentTo([StaffUserId, OtherStaffUserId]);
+        Sent.Should().OnlyContain(s => s.Notification.Kind == NotificationKind.MeetingChanged && s.Notification.CalendarDate == friday);
+    }
+
+    [Test]
+    public async Task Handle_MeetingOnAPastDay_AnotherAdmin_ThrowsForbiddenWithoutChangingIt()
+    {
+        var friday = Today.AddDays(-3);
+        GivenMeeting(NewMeeting(At(friday, 10), At(friday, 11)));
+        var secondAdmin = new CalendarActor(Guid.Parse("0000000d-0000-0000-0000-0000000000a2"), "second.admin", TestPermissions.Admin);
+
+        var act = () => _handler.Handle(Command(At(friday, 10), At(friday, 11), actor: secondAdmin), Token);
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage(MeetingLimits.OnlyOrganiserChanges);
+        VerifyUnchanged();
+    }
+
+    [Test]
+    public async Task Handle_MovedToAPastDay_SomeoneGoingHadSomethingOn_ThrowsConflictNamingThem()
+    {
+        var friday = Today.AddDays(-3);
+        GivenCalendar(CalendarOf(OtherStaffUserId, friday, templateBlocks: [CreateTemplateBlock(12, 13)]));
+
+        var act = () => _handler.Handle(Command(At(friday, 12), At(friday, 13)), Token);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage($"{OtherStaffUsername} has Lunch, 12:00 to 13:00.");
+        Meetings.Verify(r => r.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
+        Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task Handle_MovedToAPastDay_OutsideSomeonesWorkingHours_ThrowsValidationWithoutSaving()
+    {
+        var friday = Today.AddDays(-3);
+
+        var act = () => _handler.Handle(Command(At(friday, 18, 30), At(friday, 19)), Token);
+
+        (await act.Should().ThrowAsync<ValidationException>()).Which.Errors.Should().ContainSingle()
+            .Which.PropertyName.Should().Be("StartUtc");
+        Meetings.Verify(r => r.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
