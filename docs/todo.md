@@ -142,7 +142,6 @@ The axe audit (`npm run a11y` in `tools/ui-parity`: every screen in dark, light 
 
 ## Features
 
-- **Meetings for clinic admins, made easy** (the owner, 24 November 2026): a clinic admin can arrange a meeting in a few steps. Choosing who to invite lists **My team** first, then everyone else, with a search.
 - **Show everything that needs someone's attention somewhere easy to see,** now that the side nav has no count badges (the owner, 18 November 2026). The home page's **Needs your attention** card has results awaiting your sign-off, letters to approve and to send, referrals awaiting triage, lab cases overdue, at risk and ready to report, and data requests due within 7 days and open; check nothing else waiting on a person (an MDT outcome to record, a data request to review, a specimen to process, a Requires Appointment list) is only findable by looking, and give it a line on the card, a notification, or a clear place on its own page.
 - **Review in use whether the configurable tab rows on the grid pages work better than the power search for finding things, and whether any page's default tabs are missing** (the owner, 18 November 2026).
 
@@ -153,7 +152,7 @@ The axe audit (`npm run a11y` in `tools/ui-parity`: every screen in dark, light 
   - **Patients booking for themselves** (reminders are in the centre plan, phase 4).
   - **Requested appointments left waiting:** flag or notify ones requested long ago and still not booked.
   - **Printing a day list.**
-  - **Meetings** (`docs/calendar-plan.md`, decisions 50 to 60): recurring meetings; a meeting's own history (who changed what), as appointments have; notifying attendees when only a meeting's title or notes change (today only a move, an invitation or a cancellation tells them); and letting staff arrange meetings among themselves, not only admins. Accepting and declining are built (decision 71); a reason or a "maybe" with a reply, and reminding those who haven't replied, are not.
+  - **Meetings** (`docs/calendar-plan.md`, decisions 50 to 60): recurring meetings; a meeting's own history (who changed what), as appointments have; and notifying attendees when only a meeting's title or notes change (today only a move, an invitation or a cancellation tells them). Accepting and declining are built (decision 71); a reason or a "maybe" with a reply, and reminding those who haven't replied, are not.
   - **Sharing or copying calendar templates:** templates are each person's own (`docs/calendar-plan.md`, decisions 50 and 51), and there's no way to give one to someone else. That has costs (review of #99, finding 5):
     - **A change for a team:** twelve nurses who shared "Clinic week" before the migration each have their own copy; moving everyone's lunch to 12:30 is now twelve edits, one person at a time on each person's templates page, where it was one.
     - **A new starter:** an admin can't give them an existing pattern (setting their default week to someone else's template is a 404), so has to rebuild the day templates and the week template by hand in the newcomer's set.
