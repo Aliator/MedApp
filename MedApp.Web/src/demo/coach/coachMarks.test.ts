@@ -55,4 +55,23 @@ describe('placeCard', () => {
   it('puts it in the bottom corner with nothing to point at', () => {
     expect(placeCard(null, card, view)).toEqual({left: 676, top: 576});
   });
+
+  it('puts it right of the whole side nav for something in it, level with it', () => {
+    expect(placeCard(rect(8, 300, 100, 40), card, view, 260)).toEqual({left: 276, top: 220});
+  });
+
+  it('keeps it in the window beside the nav, for a row near its bottom', () => {
+    expect(placeCard(rect(8, 760, 244, 36), card, view, 260)).toEqual({left: 276, top: 588});
+  });
+
+  it('puts it right of a menu open beside the nav', () => {
+    expect(placeCard(rect(268, 300, 200, 36), card, view, 260)).toMatchObject({left: 484});
+  });
+
+  it('places it as for anything else when the nav leaves no room (a phone’s drawer)', () => {
+    const phone = {width: 390, height: 800};
+    const row = rect(8, 300, 304, 40);
+    expect(placeCard(row, card, phone, 320)).toEqual(placeCard(row, card, phone));
+    expect(placeCard(row, card, phone, 320)).toMatchObject({top: 356});
+  });
 });
