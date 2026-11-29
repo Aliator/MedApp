@@ -21,6 +21,7 @@ import {pauseReasonWords, referralFieldWords, referralStatusLabel, rejectionReas
 import {describeSkipReason} from '../../api/stageSkips';
 import {resultActionLabel, resultSourceLabel, resultStatusLabel} from '../../api/results';
 import {consentFormLabel, consentStatusLabel, signedByLabel} from '../../api/consent';
+import {orthoticStatusLabel} from '../../api/orthotics';
 import {dataRequestStatusWords, identityCheckMethodWords, reviewItemKindWords, sendMethodWords} from '../../api/dataRequests';
 import {rejectionReasonLabel, specimenStatusLabel} from '../../api/specimens';
 import {Page} from '../../components/pages/Page';
@@ -473,6 +474,8 @@ function ExportContent({data}: {data: PatientExport}) {
   const mdtItems = data.mdtItems ?? [];
   // What the patient consented to, and any withdrawal or correction; scans under Files.
   const consents = data.consentRecords ?? [];
+  // Custom orthotics made for the patient, with the team that made each.
+  const orthotics = data.orthotics ?? [];
   // The patient's own data requests: who asked, the identity check, the due date, the review and how each ended.
   const dataRequests = data.dataRequests ?? [];
   // Each referral by its team and when it was received, for its letters and its history.
@@ -725,6 +728,26 @@ function ExportContent({data}: {data: PatientExport}) {
                       <MetadataListItem label="Changed">{`${when(consent.statusChangedAtUtc)} by ${consent.statusChangedBy ?? 'unknown'}`}</MetadataListItem>
                     )}
                     {consent.statusDetail && <MetadataListItem label="Detail">{consent.statusDetail}</MetadataListItem>}
+                  </MetadataList>
+                </VStack>
+              ))}
+            </VStack>
+          )}
+      </ExportSection>
+
+      <ExportSection title={`Custom Orthotics (${orthotics.length})`}>
+        {orthotics.length === 0
+          ? nothing('No custom orthotics recorded.')
+          : (
+            <VStack gap={6} hAlign="stretch">
+              {orthotics.map((orthotic) => (
+                <VStack key={orthotic.id} gap={3} hAlign="stretch">
+                  <Heading level={3}>{orthotic.name}</Heading>
+                  <MetadataList columns={2} label={{position: 'top'}}>
+                    <MetadataListItem label="Status">{orthoticStatusLabel(orthotic.status)}</MetadataListItem>
+                    <MetadataListItem label="Made on">{orthotic.madeOn ? formatDate(orthotic.madeOn) : '—'}</MetadataListItem>
+                    <MetadataListItem label="Team">{orthotic.teamName ?? '—'}</MetadataListItem>
+                    <MetadataListItem label="Recorded">{`${when(orthotic.recordedAtUtc)} by ${orthotic.recordedBy ?? 'unknown'}`}</MetadataListItem>
                   </MetadataList>
                 </VStack>
               ))}

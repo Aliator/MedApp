@@ -5,6 +5,7 @@ import type {HospitalSlice} from './slices/hospitals';
 import type {LabSlice} from './slices/lab';
 import type {LabCaseSlice} from './slices/labCases';
 import type {SetupSlice} from './slices/setup';
+import type {DemoOrthotic} from './lowerLimb';
 
 /**
  * Everything the light demo holds, kept in this browser's IndexedDB (`store.ts`) and changed by the handlers. Records
@@ -231,4 +232,6 @@ export interface BaseState {
   notepads: Record<string, Schemas['NotepadResponse']>;
   /** Each person's saved app settings (a JSON string, as the API keeps them), by user ID. */
   settings: Record<string, string>;
+  /** Custom orthotics, each its making team's (`handlers/orthotics.ts`). */
+  orthotics: DemoOrthotic[];
 }

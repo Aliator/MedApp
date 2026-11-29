@@ -27,6 +27,7 @@ import {seedHospitals} from './slices/hospitals';
 import {hospitalSample, seedLab} from './slices/lab';
 import {seedLabCases} from './slices/labCases';
 import {seedSetup} from './slices/setup';
+import {seedOrthotics} from './lowerLimb';
 import type {
   BaseState,
   DemoAppointment,
@@ -49,7 +50,7 @@ import {daysFrom, nowUtc, thisWeek, today, ukTime} from './time';
  */
 
 /** Bump when the seed's shape changes, so a visitor's older copy is seeded again. */
-export const SEED_VERSION = 30;
+export const SEED_VERSION = 31;
 
 /** Activity types for calendar blocks (`ActivityTypeResponse`). */
 export const ACTIVITY_TYPE_LIST: Schemas['ActivityTypeResponse'][] = [
@@ -922,6 +923,7 @@ export function seed(): DemoState {
     pathwayAccess: [],
     blocks,
     meetings,
+    orthotics: seedOrthotics(weekdayBack(14)),
     notifications: [
       {
         id: '000000e0-0000-4000-8000-000000000001',

@@ -80,7 +80,7 @@ Dermatology's ten reviewed templates (`docs/pathways/dermatology.yaml`) and the 
 | Freya Tolland | Red eye assessment (the Eye clinic's) | Examined and swabbed three days ago; the lab's Microbiology, her swab received and its case accessioned, Culture next |
 | Hamish Dewar | Macular assessment (the Eye clinic's) | Unassigned, at Triage |
 | Ruth Penhaligon | — | A referral to the Eye clinic awaiting triage (Saira Varma's Needs your attention) |
-| Joel Brannock | Lower limb biomechanics assessment (Mia Castell's) | Assessed about two weeks ago (custom orthotics needed), cast straight after; Orthotic fitting booked at 10:00 (today, or the next open day) |
+| Joel Brannock | Lower limb biomechanics assessment (Mia Castell's) | Assessed about two weeks ago (custom orthotics needed), cast straight after; Orthotic fitting booked at 10:00 (today, or the next open day); four custom orthotics (below) |
 | Grace Abernethy | — | A record with nothing on it |
 | Wilfred Ashdown, Maya Thistlewood | — | The hospital's patients only: requests in the lab (one closed, one awaiting surgery details, one at "Needs more work?", one just received) |
 
@@ -93,7 +93,7 @@ Dermatology's ten reviewed templates (`docs/pathways/dermatology.yaml`) and the 
 - **Visits and consent the gates need:** where the light demo finishes a stage without them, the story adds them.
 - **Ellis Varden's target date** is his referral's waiting-time clock's, not a date typed in.
 - **Jo Whitlock and Hannah Marsh in the Eye clinic too:** assigning its pathways and booking and registering its work needs them in its team, as for Dermatology.
-- **Joel Brannock's casting:** the light demo's has no visit; its gate needs one, so it has a short visit straight after his assessment. His fitting is booked at 10:00 on the first open day it's still ahead (the light demo's may be this morning's, already past). His custom orthotics card has no API, so it stays in the light demo.
+- **Joel Brannock's casting:** the light demo's has no visit; its gate needs one, so it has a short visit straight after his assessment. His fitting is booked at 10:00 on the first open day it's still ahead (the light demo's may be this morning's, already past). **His custom orthotics** (`DemoLowerLimb.Orthotics`, the light demo's `ORTHOTICS`), recorded by Mia Castell for Lower limb biomechanics through `RecordOrthoticCommand`: three earlier pairs (made 524, 992 and 1,525 days before the seed's day: one in use, two replaced), recorded from his notes as his pathway starts, and the new pair, being made, made on his casting day and recorded straight after it.
 - **Mia Castell at the weekend:** only her biomechanics clinic; the light demo's lunch and prescriptions there are past the weekend's 13:00.
 - **Freya Tolland's swab at her examination visit:** each stage's gate needs a visit of its own, so her Take eye swab has its own short visit straight after the examination.
 - **The retention review's made-up record** (Grace Abernethy's care ended eight years ago): the full app works it out from the record, so she isn't due.
