@@ -32,6 +32,12 @@ export function ukDateOf(isoUtc: string): string {
   return ukToday(new Date(isoUtc));
 }
 
+/** The UK clock time a UTC moment falls at, as hours and minutes. */
+export function ukClockOf(isoUtc: string): [number, number] {
+  const parts = Object.fromEntries(LONDON.formatToParts(new Date(isoUtc)).map((part) => [part.type, part.value]));
+  return [Number(parts.hour), Number(parts.minute)];
+}
+
 /** Now, as UTC with a `Z`. */
 export const nowUtc = () => new Date().toISOString();
 

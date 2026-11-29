@@ -29,6 +29,8 @@ export const TEAMS = {
   eyeClinic: id(0xd1, 7),
   lowerLimb: id(0xd1, 8),
   lab: id(0xd1, 6),
+  /** General, which every database starts with: archived, as the demo has its clinics and the lab. */
+  general: id(0xd1, 9),
 } as const;
 
 /** Each team's name, in the order the seed makes them. */
@@ -178,6 +180,11 @@ export const ACTIVITY_TYPES = {
   lunch: id(0xd9, 3),
   triage: id(0xd9, 4),
   procedureList: id(0xd9, 5),
+  /** Archived: every database starts with them, and the demo clinic doesn't use them. */
+  training: id(0xd9, 6),
+  meeting: id(0xd9, 7),
+  annualLeave: id(0xd9, 8),
+  travel: id(0xd9, 9),
 } as const;
 
 export const SITES = {

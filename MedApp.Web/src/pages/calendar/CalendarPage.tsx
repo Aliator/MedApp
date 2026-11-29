@@ -56,7 +56,7 @@ import {Page, useIsNarrow} from '../../components/pages/Page';
 import {AlertMessage} from '../../components/shared/AlertMessage';
 import {AppIcon} from '../../components/shared/icons';
 import {useNarrowerThan} from '../../components/views/useNarrowerThan';
-import {addDays, formatCalendarDay, formatTimeRange, nextWeekday, ukToday, weekStart} from '../../utils/calendarSlots';
+import {addDays, formatCalendarDay, formatTimeRange, ukToday, weekStart} from '../../utils/calendarSlots';
 import {formatDate, formatDayHeading, ukDay, WEEK_STARTS_ON} from '../../utils/dates';
 import type {CalendarSearch, CalendarView} from './calendarSearch';
 import {AnchoredMultiSelector, AnchoredSelector} from '../../components/forms/AnchoredSelector';
@@ -298,7 +298,7 @@ export function CalendarPage({search, onSearchChange}: CalendarPageProps) {
     setMessage(null);
     onSearchChange({...search, ...next}, options);
   };
-  const step = (direction: 1 | -1) => go({date: view === 'week' ? addDays(date, 7 * direction) : nextWeekday(date, direction)});
+  const step = (direction: 1 | -1) => go({date: addDays(date, view === 'week' ? 7 * direction : direction)});
 
   /** The calendar a column's items and selections belong to: the person's, or in the team view, that member's. */
   const calendarOf = (column: string | undefined): Calendar | undefined =>

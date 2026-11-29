@@ -1,7 +1,8 @@
 import type {Schemas} from '../api/client';
 import {chainLinks, grownLinks, grownStageOrders} from '../api/pathwayRoutes';
-import {addDays, dayOfWeek, nextWeekday} from '../utils/calendarSlots';
+import {dayOfWeek} from '../utils/calendarSlots';
 import {ADMIN, EYE_CLINIC_ADMIN, LAB, LOWER_LIMB_ADMIN, PEOPLE, STAFF, usernameOf} from './accounts';
+import {isOpenDay, lastPast, openDayAhead, openDayBack, openDaysFromToday} from './openDays';
 import {
   ACTIVITY_TYPES,
   APPOINTMENTS,
@@ -26,7 +27,7 @@ import {consultAccess, seedConsults} from './slices/consults';
 import {seedHospitals} from './slices/hospitals';
 import {hospitalSample, seedLab} from './slices/lab';
 import {seedLabCases} from './slices/labCases';
-import {seedSetup} from './slices/setup';
+import {PRACTICES, seedSetup} from './slices/setup';
 import type {
   BaseState,
   DemoAppointment,
@@ -39,7 +40,7 @@ import type {
   DemoStageDefinition,
   DemoState,
 } from './state';
-import {daysFrom, nowUtc, thisWeek, today, ukTime} from './time';
+import {daysFrom, nowUtc, thisWeek, today, ukClockOf, ukDateOf, ukTime} from './time';
 
 /**
  * The light demo's seed: a small TypeScript copy of part of the demo clinic (`tools/MedApp.DevMcp/DemoData`), with
@@ -49,7 +50,7 @@ import {daysFrom, nowUtc, thisWeek, today, ukTime} from './time';
  */
 
 /** Bump when the seed's shape changes, so a visitor's older copy is seeded again. */
-export const SEED_VERSION = 30;
+export const SEED_VERSION = 31;
 
 /** Activity types for calendar blocks (`ActivityTypeResponse`). */
 export const ACTIVITY_TYPE_LIST: Schemas['ActivityTypeResponse'][] = [
@@ -58,6 +59,11 @@ export const ACTIVITY_TYPE_LIST: Schemas['ActivityTypeResponse'][] = [
   {id: ACTIVITY_TYPES.lunch, name: 'Lunch', colour: 'green', isArchived: false, canBeDeleted: false},
   {id: ACTIVITY_TYPES.triage, name: 'Triage', colour: 'orange', isArchived: false, canBeDeleted: false},
   {id: ACTIVITY_TYPES.procedureList, name: 'Procedure list', colour: 'purple', isArchived: false, canBeDeleted: false},
+  // Every database starts with these; the demo clinic doesn't use them, so they're archived (as in the full demo).
+  {id: ACTIVITY_TYPES.training, name: 'Training', colour: 'purple', isArchived: true, canBeDeleted: false},
+  {id: ACTIVITY_TYPES.meeting, name: 'Meeting', colour: 'teal', isArchived: true, canBeDeleted: false},
+  {id: ACTIVITY_TYPES.annualLeave, name: 'Annual leave', colour: 'orange', isArchived: true, canBeDeleted: false},
+  {id: ACTIVITY_TYPES.travel, name: 'Travel', colour: 'gray', isArchived: true, canBeDeleted: false},
 ];
 
 export const SITE = {id: SITES.centre, name: 'Community Specialist Centre (synthetic)'};
@@ -477,20 +483,6 @@ function makeReferral(
   };
 }
 
-/** The n-th weekday after today (1 is the next one), so a booking is always ahead. */
-const weekdayAhead = (n: number) => {
-  let date = today();
-  for (let i = 0; i < n; i++) date = nextWeekday(date, 1);
-  return date;
-};
-
-/** About `n` days ago, moved back to a weekday (clinics don't run at weekends). */
-const weekdayBack = (n: number) => {
-  let date = daysFrom(-n);
-  while (dayOfWeek(date) > 5) date = nextWeekday(date, -1);
-  return date;
-};
-
 /** A pathway's own team's grant to see it (the team walls), from when it was made. */
 export const ownerAccess = (pathway: DemoPathway): DemoPathwayAccess => ({
   pathwayId: pathway.id,
@@ -683,27 +675,27 @@ export function seed(): DemoState {
       lastUpdated: ago(1, 9, 0),
     };
   };
+  const followUpDay = openDayAhead(1);
   const appointments = [
     // To go through her blood results (at Blood results, still to come).
-    appointment(APPOINTMENTS.ilonaFollowUp, PATHWAYS.followUpBooked, 4, STAFF, weekdayAhead(1), 14, 0, 20, 'Booked'),
-    appointment(MORE_APPOINTMENTS.ilonaBloods, PATHWAYS.followUpBooked, 2, STAFF, daysFrom(-4), 9, 45, 15, 'Attended'),
-    appointment(MORE_APPOINTMENTS.ilonaRepeatBloods, PATHWAYS.followUpBooked, 2, STAFF, daysFrom(-3), 10, 45, 15, 'Attended'),
-    appointment(APPOINTMENTS.ellisFirstVisit, PATHWAYS.biopsyToBook, 1, STAFF, weekdayBack(10), 9, 30, 30, 'Attended'),
-    appointment(APPOINTMENTS.priyaFirstVisit, PATHWAYS.histologyToFinish, 1, STAFF, weekdayBack(20), 9, 0, 30, 'Attended'),
-    appointment(APPOINTMENTS.priyaBiopsy, PATHWAYS.histologyToFinish, 2, STAFF, weekdayBack(12), 11, 0, 30, 'Attended'),
-    appointment(MORE_APPOINTMENTS.harrietFirstVisit, PATHWAYS.referredToHospital, 1, STAFF, weekdayBack(36), 10, 0, 30, 'Attended'),
-    appointment(MORE_APPOINTMENTS.harrietBiopsy, PATHWAYS.referredToHospital, 2, STAFF, weekdayBack(28), 11, 30, 30, 'Attended', ROOMS.procedureRoom),
-    appointment(MORE_APPOINTMENTS.harrietResults, PATHWAYS.referredToHospital, 4, STAFF, weekdayBack(0), 9, 0, 20, 'Attended'),
-    appointment(MORE_APPOINTMENTS.felixFirstVisit, PATHWAYS.branchToChoose, 1, STAFF, weekdayBack(1), 14, 0, 30, 'Attended'),
-    // The relay's Triage visit, yesterday afternoon (the last weekday's): her skin scraping was taken there.
-    appointment(MORE_APPOINTMENTS.leahTriage, PATHWAYS.relay, 0, STAFF, weekdayBack(1), 15, 0, 30, 'Attended'),
+    // In the afternoon on Nadia Thornbury's biopsy list days (Tuesday, Thursday and Sunday), else in the morning.
+    appointment(APPOINTMENTS.ilonaFollowUp, PATHWAYS.followUpBooked, 4, STAFF, followUpDay, [2, 4, 7].includes(dayOfWeek(followUpDay)) ? 14 : 11, 0, 20, 'Booked'),
+    appointment(MORE_APPOINTMENTS.ilonaBloods, PATHWAYS.followUpBooked, 2, STAFF, openDayBack(4), 9, 45, 15, 'Attended'),
+    appointment(MORE_APPOINTMENTS.ilonaRepeatBloods, PATHWAYS.followUpBooked, 2, STAFF, openDayBack(3), 10, 45, 15, 'Attended'),
+    appointment(APPOINTMENTS.ellisFirstVisit, PATHWAYS.biopsyToBook, 1, STAFF, openDayBack(10), 9, 30, 30, 'Attended'),
+    appointment(APPOINTMENTS.priyaFirstVisit, PATHWAYS.histologyToFinish, 1, STAFF, openDayBack(20), 9, 0, 30, 'Attended'),
+    appointment(APPOINTMENTS.priyaBiopsy, PATHWAYS.histologyToFinish, 2, STAFF, openDayBack(12), 11, 0, 30, 'Attended'),
+    appointment(MORE_APPOINTMENTS.harrietFirstVisit, PATHWAYS.referredToHospital, 1, STAFF, openDayBack(36), 10, 0, 30, 'Attended'),
+    appointment(MORE_APPOINTMENTS.harrietBiopsy, PATHWAYS.referredToHospital, 2, STAFF, openDayBack(28), 11, 30, 30, 'Attended', ROOMS.procedureRoom),
+    // Her results visit this morning (or the open day before, early in the day): always over.
+    appointment(MORE_APPOINTMENTS.harrietResults, PATHWAYS.referredToHospital, 4, STAFF, ukDateOf(lastPast(9, 30, 20)), 9, 30, 20, 'Attended'),
+    appointment(MORE_APPOINTMENTS.felixFirstVisit, PATHWAYS.branchToChoose, 1, STAFF, openDayBack(1), 14, 0, 30, 'Attended'),
+    // The relay's Triage visit, yesterday afternoon: her skin scraping was taken there.
+    appointment(MORE_APPOINTMENTS.leahTriage, PATHWAYS.relay, 0, STAFF, openDayBack(1), 15, 0, 30, 'Attended'),
   ];
-  // Ilona Petrova's skin sample visit this morning (or 45 minutes ago, early in the day), never in the future; it
+  // Ilona Petrova's skin sample visit this morning (or the open day before, early in the day), never in the future; it
   // started her Take skin sample stage.
-  const sampleVisit = appointment(MORE_APPOINTMENTS.ilonaSample, PATHWAYS.scrapingToSend, 2, STAFF, on, 9, 0, 15, 'Attended');
-  const sampleVisitStart = Math.min(Date.parse(sampleVisit.startUtc!), Date.now() - 45 * 60000);
-  const sampleVisitEnd = new Date(sampleVisitStart + 15 * 60000).toISOString();
-  Object.assign(sampleVisit, {startUtc: new Date(sampleVisitStart).toISOString(), endUtc: sampleVisitEnd, outcomeAtUtc: sampleVisitEnd});
+  const sampleVisit = appointment(MORE_APPOINTMENTS.ilonaSample, PATHWAYS.scrapingToSend, 2, STAFF, ukDateOf(lastPast(9, 0, 15)), 9, 0, 15, 'Attended');
   appointments.push(sampleVisit);
   Object.assign(pathway(PATHWAYS.scrapingToSend).stages[2], {startedAtUtc: sampleVisit.startUtc, startedByUserId: STAFF.id});
 
@@ -715,7 +707,7 @@ export function seed(): DemoState {
   microbiology.reachedAtUtc = takeSample.completedAtUtc;
   samuel.handovers.find((h) => h.stageId === microbiology.id)!.atUtc = takeSample.completedAtUtc!;
 
-  // This week's and next week's blocks on Nadia Thornbury's calendar.
+  // This week's and next week's blocks: added after the visits (`blocks` below), less any that clash with one.
   const blocks: Schemas['CalendarBlockResponse'][] = [];
   let blockNumber = 0;
   const block = (staffUserId: string, date: string, activity: string, from: [number, number], to: [number, number], note: string | null) => {
@@ -737,64 +729,24 @@ export function seed(): DemoState {
       overlapsAppointment: false,
     });
   };
-  const isWeekend = dayOfWeek(on) > 5;
-  for (const week of [0, 7]) {
-    for (let day = 0; day < 5; day++) {
-      const date = thisWeek(week + day, on);
-      block(STAFF.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
-      if (day === 2) block(STAFF.id, date, ACTIVITY_TYPES.triage, [9, 0], [10, 30], 'Referral triage');
-      if (day === 1 || day === 3) block(STAFF.id, date, ACTIVITY_TYPES.procedureList, [9, 0], [12, 0], 'Biopsy list');
-      if (day === 0 || day === 4) block(STAFF.id, date, ACTIVITY_TYPES.clinic, [13, 30], [17, 0], 'Skin clinic');
 
-      block(LAB.id, date, ACTIVITY_TYPES.procedureList, [8, 30], [10, 30], 'Cut-up');
-      block(LAB.id, date, ACTIVITY_TYPES.admin, [11, 0], [12, 30], 'Reporting');
-      block(LAB.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
-      if (day === 1 || day === 3) block(LAB.id, date, ACTIVITY_TYPES.admin, [14, 0], [16, 0], 'Quality checks');
-
-      block(ADMIN.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
-      if (day === 0 || day === 3) block(ADMIN.id, date, ACTIVITY_TYPES.admin, [13, 30], [14, 30], 'Rota planning');
-      if (day === 2) block(ADMIN.id, date, ACTIVITY_TYPES.admin, [10, 0], [11, 0], 'Governance review');
-    }
-    if (isWeekend)
-      for (const day of [5, 6]) {
-        const date = thisWeek(week + day, on);
-        block(STAFF.id, date, ACTIVITY_TYPES.clinic, [9, 0], [12, 0], 'Weekend skin clinic');
-        block(STAFF.id, date, ACTIVITY_TYPES.admin, [12, 0], [13, 0], 'Letters');
-        block(LAB.id, date, ACTIVITY_TYPES.procedureList, [9, 0], [11, 0], 'Weekend cut-up');
-        block(LAB.id, date, ACTIVITY_TYPES.admin, [11, 0], [13, 0], 'Weekend reporting');
-        block(ADMIN.id, date, ACTIVITY_TYPES.admin, [9, 30], [12, 0], 'Weekend cover');
-      }
-  }
-
-  // Bea Sandiford is out at a clinic all day today and the next weekday, so the tour's team meeting (arranged with
-  // Nadia Thornbury first, at the first time they're both free) can't have her then: adding the rest of the team shows
-  // who's busy, and the suggestions move on to a time they're all free.
-  // The first two days the centre is open from today: weekdays, past the bank holidays it closes on (the setup slice's).
-  const isOpenDay = (date: string) => dayOfWeek(date) <= 5 && !['12-25', '12-26', '01-01'].includes(date.slice(5));
-  const busyDays: string[] = [];
-  for (let date = on; busyDays.length < 2; date = addDays(date, 1)) if (isOpenDay(date)) busyDays.push(date);
-  for (const date of busyDays) block(USERS.sandiford, date, ACTIVITY_TYPES.clinic, [8, 0], [18, 0], 'Outreach clinic');
-
-  // The Eye clinic's visits, with Saira Varma: Oliver Maddox's at 14:00 on the first open weekday it's still ahead,
-  // Edith Marlow's Biometry at 10:00 on the next.
-  const openDayAfter = (date: string) => {
-    let next = addDays(date, 1);
-    while (!isOpenDay(next)) next = addDays(next, 1);
-    return next;
-  };
-  const glaucomaDay = isOpenDay(on) && nowUtc() < ukTime(on, 14, 0) ? on : openDayAfter(on);
+  // The Eye clinic's visits, with Saira Varma: Oliver Maddox's at 14:00 on the first open day it's still ahead, Edith
+  // Marlow's Biometry at 10:00 on the next.
+  const firstOpenDayBefore = (hour: number) => (isOpenDay(on) && nowUtc() < ukTime(on, hour, 0) ? on : openDayAhead(1));
+  const glaucomaDay = firstOpenDayBefore(14);
   const edith = pathway(PATHWAYS.eyeCataract);
   const freya = pathway(PATHWAYS.eyeRedEye);
   const eyeVisits = [
-    appointment(APPOINTMENTS.edithAssessment, PATHWAYS.eyeCataract, 1, EYE_CLINIC_ADMIN, weekdayBack(7), 10, 0, 30, 'Attended', ROOMS.procedureRoom),
-    appointment(APPOINTMENTS.edithBiometry, PATHWAYS.eyeCataract, 2, EYE_CLINIC_ADMIN, openDayAfter(on), 10, 0, 30, 'Booked', ROOMS.procedureRoom),
+    appointment(APPOINTMENTS.edithAssessment, PATHWAYS.eyeCataract, 1, EYE_CLINIC_ADMIN, openDayBack(7), 10, 0, 30, 'Attended', ROOMS.procedureRoom),
+    appointment(APPOINTMENTS.edithBiometry, PATHWAYS.eyeCataract, 2, EYE_CLINIC_ADMIN, openDayAhead(1), 10, 0, 30, 'Booked', ROOMS.procedureRoom),
     appointment(APPOINTMENTS.oliverGlaucoma, PATHWAYS.eyeGlaucoma, 1, EYE_CLINIC_ADMIN, glaucomaDay, 14, 0, 30, 'Booked', ROOMS.procedureRoom),
-    appointment(APPOINTMENTS.freyaExam, PATHWAYS.eyeRedEye, 1, EYE_CLINIC_ADMIN, weekdayBack(3), 10, 0, 30, 'Attended', ROOMS.procedureRoom),
+    appointment(APPOINTMENTS.freyaExam, PATHWAYS.eyeRedEye, 1, EYE_CLINIC_ADMIN, openDayBack(3), 10, 0, 30, 'Attended', ROOMS.procedureRoom),
   ];
   appointments.push(...eyeVisits);
   appointments.push(
-    appointment(APPOINTMENTS.joelAssessment, PATHWAYS.lowerLimb, 1, LOWER_LIMB_ADMIN, weekdayBack(14), 11, 0, 45, 'Attended', ROOMS.procedureRoom),
-    appointment(APPOINTMENTS.joelFitting, PATHWAYS.lowerLimb, 3, LOWER_LIMB_ADMIN, glaucomaDay, 10, 0, 30, 'Booked', ROOMS.procedureRoom),
+    appointment(APPOINTMENTS.joelAssessment, PATHWAYS.lowerLimb, 1, LOWER_LIMB_ADMIN, openDayBack(14), 11, 0, 45, 'Attended', ROOMS.procedureRoom),
+    // His fitting at 10:00 on the first open day it's still ahead.
+    appointment(APPOINTMENTS.joelFitting, PATHWAYS.lowerLimb, 3, LOWER_LIMB_ADMIN, firstOpenDayBefore(10), 10, 0, 30, 'Booked', ROOMS.procedureRoom),
   );
   const [edithVisit, , , freyaVisit] = eyeVisits;
   // Edith Marlow's Cataract assessment was finished at her visit, so Biometry has been current since.
@@ -817,39 +769,38 @@ export function seed(): DemoState {
   });
   freya.handovers.find((h) => h.stageId === freyaMicrobiology.id)!.atUtc = freyaSwab.completedAtUtc!;
 
-  // Saira Varma's week, less any block her visits fall in.
-  const varmaVisits = appointments.filter((a) => a.staffUserId === EYE_CLINIC_ADMIN.id && a.startUtc && a.endUtc);
-  const varmaBlock = (date: string, activity: string, from: [number, number], to: [number, number], note: string | null) => {
-    const [startUtc, endUtc] = [ukTime(date, ...from), ukTime(date, ...to)];
-    if (!varmaVisits.some((a) => a.startUtc! < endUtc && a.endUtc! > startUtc)) block(EYE_CLINIC_ADMIN.id, date, activity, from, to, note);
-  };
-  for (const week of [0, 7]) {
-    for (let day = 0; day < 5; day++) {
-      const date = thisWeek(week + day, on);
-      varmaBlock(date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
-      if (day === 0 || day === 2) varmaBlock(date, ACTIVITY_TYPES.clinic, [9, 0], [12, 30], 'Eye clinic');
-      if (day === 1 || day === 3) varmaBlock(date, ACTIVITY_TYPES.procedureList, [13, 30], [16, 30], 'Cataract and glaucoma list');
-      if (day === 4) varmaBlock(date, ACTIVITY_TYPES.admin, [14, 0], [15, 0], 'Letters');
-    }
-    if (isWeekend) for (const day of [5, 6]) varmaBlock(thisWeek(week + day, on), ACTIVITY_TYPES.clinic, [9, 0], [12, 0], 'Weekend eye clinic');
-  }
-
-  const castellVisits = appointments.filter((a) => a.staffUserId === LOWER_LIMB_ADMIN.id && a.startUtc && a.endUtc);
-  const castellBlock = (date: string, activity: string, from: [number, number], to: [number, number], note: string | null) => {
-    const [startUtc, endUtc] = [ukTime(date, ...from), ukTime(date, ...to)];
-    if (!castellVisits.some((a) => a.startUtc! < endUtc && a.endUtc! > startUtc)) block(LOWER_LIMB_ADMIN.id, date, activity, from, to, note);
-  };
+  // Every open day this week and next, weekends included (every day is a working day in the demo, as in the full demo's
+  // `DemoClinic`), by the day of the week (0 Monday to 6 Sunday).
   for (const week of [0, 7]) {
     for (let day = 0; day < 7; day++) {
-      if (day >= 5 && !isWeekend) continue;
       const date = thisWeek(week + day, on);
-      castellBlock(date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
-      castellBlock(date, ACTIVITY_TYPES.clinic, [9, 0], [12, 30], 'Biomechanics clinic');
-      if (day % 2 === 1) castellBlock(date, ACTIVITY_TYPES.admin, [14, 0], [15, 30], 'Orthotic prescriptions');
+      if (!isOpenDay(date)) continue;
+      block(STAFF.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
+      if (day === 2) block(STAFF.id, date, ACTIVITY_TYPES.triage, [9, 0], [10, 30], 'Referral triage');
+      if ([1, 3, 6].includes(day)) block(STAFF.id, date, ACTIVITY_TYPES.procedureList, [9, 0], [12, 0], 'Biopsy list');
+      if ([0, 4, 5].includes(day)) block(STAFF.id, date, ACTIVITY_TYPES.clinic, [13, 30], [17, 0], 'Skin clinic');
+
+      block(LAB.id, date, ACTIVITY_TYPES.procedureList, [8, 30], [10, 30], 'Cut-up');
+      block(LAB.id, date, ACTIVITY_TYPES.admin, [11, 0], [12, 30], 'Reporting');
+      block(LAB.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
+      if ([1, 3, 5].includes(day)) block(LAB.id, date, ACTIVITY_TYPES.admin, [14, 0], [16, 0], 'Quality checks');
+
+      block(ADMIN.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
+      if ([0, 3, 5].includes(day)) block(ADMIN.id, date, ACTIVITY_TYPES.admin, [13, 30], [14, 30], 'Rota planning');
+      if ([2, 6].includes(day)) block(ADMIN.id, date, ACTIVITY_TYPES.admin, [10, 0], [11, 0], 'Governance review');
+
+      block(EYE_CLINIC_ADMIN.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
+      if ([0, 2, 5].includes(day)) block(EYE_CLINIC_ADMIN.id, date, ACTIVITY_TYPES.clinic, [9, 0], [12, 30], 'Eye clinic');
+      if ([1, 3, 6].includes(day)) block(EYE_CLINIC_ADMIN.id, date, ACTIVITY_TYPES.procedureList, [13, 30], [16, 30], 'Cataract and glaucoma list');
+      if (day === 4) block(EYE_CLINIC_ADMIN.id, date, ACTIVITY_TYPES.admin, [14, 0], [15, 0], 'Letters');
+
+      block(LOWER_LIMB_ADMIN.id, date, ACTIVITY_TYPES.lunch, [12, 30], [13, 15], null);
+      block(LOWER_LIMB_ADMIN.id, date, ACTIVITY_TYPES.clinic, [9, 0], [12, 30], 'Biomechanics clinic');
+      if ([1, 3, 5].includes(day)) block(LOWER_LIMB_ADMIN.id, date, ACTIVITY_TYPES.admin, [14, 0], [15, 30], 'Orthotic prescriptions');
     }
   }
 
-  const mdtDate = weekdayAhead(2);
+  const mdtDate = openDayAhead(2);
   const meetings: Schemas['MeetingResponse'][] = [
     {
       id: MEETINGS.skinMdt,
@@ -906,6 +857,20 @@ export function seed(): DemoState {
     createdAt: ago(120),
     lastUpdated: ago(120),
   }));
+  // General, which every database starts with: archived, as the demo has its clinics and the lab (as in the full demo).
+  teams.push({
+    ...teams[0],
+    id: TEAMS.general,
+    name: 'General',
+    isArchived: true,
+    templateCount: 0,
+    pathwayCount: 0,
+    memberCount: 0,
+    referralCount: 0,
+    triagerCount: 0,
+    createdAt: ago(400),
+    lastUpdated: ago(120),
+  });
 
   const base: BaseState = {
     version: SEED_VERSION,
@@ -982,6 +947,8 @@ export function seed(): DemoState {
   // Each hospital request's sample, in the one samples database (MC14).
   lab.specimens.push(...hospitals.hospitalRequests.map((r, i) => hospitalSample(r, id(0xc6, i + 1))));
   const state: DemoState = {...base, ...lab, ...seedClinical(base), ...seedSetup(base), ...hospitals, labCases: [], ...seedConsults(base)};
+  // Ruth Penhaligon's referral names her practice from the directory, as the full demo's does.
+  state.referralExtras[REFERRALS.eyeToTriage] = {practiceId: PRACTICES.exampleLane, referrerOdsCode: null, redirectDetail: null};
   // The lab's cases (MC15), last: they read the samples, the hospital's requests and the results.
   state.labCases = seedLabCases(state).labCases;
   // The team walls' grants: each pathway's own team, and the lab on every pathway with a sample passed to it or a
@@ -1011,5 +978,26 @@ export function seed(): DemoState {
       createdAtUtc: c.requestedAtUtc,
       isRead: false,
     });
+
+  // Bea Sandiford is out at a clinic all day today and the next open day, either side of her MDTs, so the tour's team
+  // meeting (arranged with Nadia Thornbury first, at the first time they're both free) can't have her then: adding the
+  // rest of the team shows who's busy, and the suggestions move on to a time they're all free.
+  const busyTimes = (userId: string) => [
+    ...state.appointments.filter((a) => a.staffUserId === userId && a.startUtc && a.endUtc).map((a) => ({startUtc: a.startUtc!, endUtc: a.endUtc!})),
+    ...state.meetings
+      .filter((m) => m.attendees?.some((a) => a.userId === userId && a.reply !== 'Declined'))
+      .map((m) => ({startUtc: m.startUtc!, endUtc: m.endUtc!})),
+  ];
+  for (const date of openDaysFromToday(2)) {
+    let from = ukTime(date, 8, 0);
+    const meetings = busyTimes(USERS.sandiford).filter((m) => ukDateOf(m.startUtc) === date).sort((a, b) => a.startUtc.localeCompare(b.startUtc));
+    for (const until of [...meetings.map((m) => m.startUtc), ukTime(date, 18, 0)]) {
+      if (Date.parse(until) - Date.parse(from) >= 30 * 60000) block(USERS.sandiford, date, ACTIVITY_TYPES.clinic, ukClockOf(from), ukClockOf(until), 'Outreach clinic');
+      from = meetings.find((m) => m.startUtc === until)?.endUtc ?? from;
+    }
+  }
+  // Each block made by its owner, as in the full demo: the app refuses one over their visit or meeting, so those are
+  // left out (`blocksLeftOutOverVisits` in the full demo's summary).
+  state.blocks = blocks.filter((b) => !busyTimes(b.staffUserId!).some((t) => t.startUtc < b.endUtc! && t.endUtc > b.startUtc!));
   return state;
 }

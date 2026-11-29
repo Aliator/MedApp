@@ -99,7 +99,7 @@ describe('the team walls in the light demo', () => {
     const pathway = db().pathways.find((p) => p.id === PATHWAYS.biopsyToBook)!;
     const start = new Date(Date.now() + 3 * 86400_000).toISOString();
     const end = new Date(Date.parse(start) + 30 * 60000).toISOString();
-    const body = {patientId: pathway.patientId, pathwayId: pathway.id, stageId: pathway.stages[1].id, staffUserId: USERS.whitlock, startUtc: start, endUtc: end};
+    const body = {patientId: pathway.patientId, pathwayId: pathway.id, stageId: pathway.stages[1].id, staffUserId: USERS.ferrand, startUtc: start, endUtc: end};
     const refused = await call('POST', '/api/appointments', body);
     expect(refused.status).toBe(400);
     expect(refused.body.errors.staffUserId).toBeDefined();
@@ -237,8 +237,8 @@ describe('team calendars and the meeting rule in the light demo (MC11)', () => {
     startLightDemo(STAFF);
     const mine = (await call('GET', '/api/calendar/team')).body;
     expect(mine.teamId).toBe(TEAMS.dermatology);
-    expect(mine.teamMembers.map((m: {username: string}) => m.username)).toEqual(['b.sandiford', 'n.thornbury', 't.hallworth']);
-    expect(mine.members).toHaveLength(3);
+    expect(mine.teamMembers.map((m: {username: string}) => m.username)).toEqual(['b.sandiford', 'h.marsh', 'j.whitlock', 'n.thornbury', 't.hallworth']);
+    expect(mine.members).toHaveLength(5);
 
     const lab = (await call('GET', `/api/calendar/team?TeamId=${TEAMS.lab}&StaffUserIds=${STAFF.id}`)).body;
     expect(lab.teamName).toBe('Lab');

@@ -41,7 +41,7 @@ describe('the light demo’s setup and admin handlers', () => {
     const set = await call('PUT', '/api/auth/users/h.marsh/teams', {teams: [{teamId: rheumatology, role: 'ClinicAdmin'}]});
     expect(set.body).toMatchObject([{name: 'Rheumatology', kind: 'Clinic', role: 'ClinicAdmin'}]);
     const log = (await call('GET', '/api/activity/search?Actions=TeamMembershipChanged')).body;
-    expect(log.items[0]).toMatchObject({targetUsername: 'h.marsh', details: JSON.stringify({from: [], to: ['Rheumatology (clinic admin)']})});
+    expect(log.items[0]).toMatchObject({targetUsername: 'h.marsh', details: JSON.stringify({from: ['Dermatology', 'Eye clinic', 'Lower limb biomechanics'], to: ['Rheumatology (clinic admin)']})});
     expect((await call('GET', '/api/auth/users/h.marsh')).body.accountType).toBe('ClinicAdmin');
   });
 
