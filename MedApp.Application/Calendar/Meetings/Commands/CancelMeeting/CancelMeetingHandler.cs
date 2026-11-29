@@ -27,8 +27,8 @@ public sealed class CancelMeetingHandler(
         // Only its organiser cancels it (a 403), whoever else may arrange meetings.
         request.Actor.EnsureOrganiserOf(meeting, MeetingLimits.OnlyOrganiserCancels);
 
+        // Whenever it is, past ones included: a meeting is always editable.
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        CalendarGuards.EnsureNotPast(UkTime.DateOf(meeting.StartUtc), UkTime.DateOf(now));
         // An MDT with outcomes recorded stays; one without has its items' meeting cleared in the same save, keeping them listed.
         await MdtMeetings.EnsureCanCancelAsync(meeting, mdtItems, cancellationToken);
 

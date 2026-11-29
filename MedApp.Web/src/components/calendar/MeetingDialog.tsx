@@ -617,7 +617,8 @@ function MeetingForm({isOpen, onClose, onBack, meeting, initial, onSaved}: Meeti
               label="Day"
               value={date as ISODateString | undefined}
               onChange={(value) => setDate(value)}
-              min={today as ISODateString}
+              // A new meeting is from today on; one already arranged is always editable, to any day, past ones included.
+              min={isNew ? (today as ISODateString) : undefined}
               dateConstraints={workingDaysOnly(closed)}
               weekStartsOn={WEEK_STARTS_ON}
               format="date_weekday"

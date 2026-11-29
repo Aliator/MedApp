@@ -116,14 +116,29 @@ public sealed class CancelMeetingHandlerTests : MeetingHandlerTestBase
     }
 
     [Test]
-    public async Task Handle_PastDay_ThrowsConflictWithoutDeletingOrTellingAnyone()
+    public async Task Handle_PastDay_TheOrganiserCancelsItAndTheAttendeesAreTold()
+    {
+        // Meetings are always editable: a past one can be cancelled by its organiser too.
+        var friday = Today.AddDays(-3);
+        GivenMeeting(NewMeeting(At(friday, 10), At(friday, 11), [StaffUserId, AdminUserId]));
+
+        await _handler.Handle(new CancelMeetingCommand(MeetingId, AdminActor), Token);
+
+        Meetings.Verify(r => r.DeleteAsync(_meeting, Token), Times.Once);
+        Sent.Should().ContainSingle().Which.Notification.Should().BeEquivalentTo(
+            new { UserId = StaffUserId, Kind = NotificationKind.MeetingCancelled, CalendarDate = (DateOnly?)friday });
+    }
+
+    [Test]
+    public async Task Handle_PastDay_AnotherAdmin_ThrowsForbiddenWithoutDeletingOrTellingAnyone()
     {
         var friday = Today.AddDays(-3);
         GivenMeeting(NewMeeting(At(friday, 10), At(friday, 11)));
+        var secondAdmin = new CalendarActor(Guid.Parse("0000000d-0000-0000-0000-0000000000a2"), "second.admin", TestPermissions.Admin);
 
-        var act = () => _handler.Handle(new CancelMeetingCommand(MeetingId, AdminActor), Token);
+        var act = () => _handler.Handle(new CancelMeetingCommand(MeetingId, secondAdmin), Token);
 
-        await act.Should().ThrowAsync<ConflictException>().WithMessage(CalendarGuards.PastDay);
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage(MeetingLimits.OnlyOrganiserCancels);
         Meetings.Verify(r => r.DeleteAsync(It.IsAny<Meeting>(), It.IsAny<CancellationToken>()), Times.Never);
         Sent.Should().BeEmpty();
     }
