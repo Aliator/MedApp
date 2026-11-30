@@ -1,4 +1,5 @@
 import {clearAllAppStorage} from '../app/settingsStore';
+import {deleteOwnCaches, removeOwnKeys} from '../demo/ownStorage';
 import {backendModule, type BackendModule} from './backend';
 
 /**
@@ -108,13 +109,25 @@ export async function resetFullDemo(path = '/'): Promise<void> {
   fullDemoNavigation.assign(`${base()}${path}`);
 }
 
+/**
+ * The full demo's own names in this browser beyond the app's `medapp.` keys: its `medappFullDemo.` keys, and its caches
+ * (`backend.js` keeps the runtime's files in `medapp-full-demo-runtime`). Nothing else on the origin, which GitHub Pages
+ * shares with the account's other sites, and not the light demo's.
+ */
+const OWN_KEY = /^medappFullDemo\./;
+const OWN_CACHES = 'medapp-full-demo';
+
+/**
+ * Refresh App: forgets this browser's copy of the database, everything the full demo keeps here (settings, who's signed
+ * in, the walkthrough's place) and its cached runtime, then loads `path` past the cache, so the latest version starts.
+ */
 export async function refreshFullDemo(path = '/'): Promise<void> {
   const backend = await backendModule();
   await backend.forgetSavedDatabase();
   clearAllAppStorage();
+  removeOwnKeys((key) => OWN_KEY.test(key));
   try {
-    sessionStorage.clear();
-    if (typeof caches !== 'undefined') for (const name of await caches.keys()) await caches.delete(name);
+    await deleteOwnCaches(OWN_CACHES);
     await fetch(`${base()}${path}`, {cache: 'reload'});
   } catch {
     void 0;

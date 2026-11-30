@@ -41,19 +41,36 @@ describe('the full demo’s session', () => {
     expect(assign).toHaveBeenCalledWith('/login');
   });
 
-  it('refreshes: forgets the database and all this browser keeps, then loads the page past the cache', async () => {
+  it('refreshes: forgets the database, all the full demo keeps here and its runtime, then loads the page past the cache', async () => {
     const backend = fakeBackend();
     const assign = vi.spyOn(fullDemoNavigation, 'assign').mockImplementation(() => {});
     const fetch = vi.fn().mockResolvedValue(new Response(''));
     vi.stubGlobal('fetch', fetch);
+    const held = new Set(['medapp-full-demo-runtime', 'another-site-v1']);
+    vi.stubGlobal('caches', {keys: async () => [...held], delete: async (name: string) => held.delete(name)});
     localStorage.setItem('medapp.pins', '{}');
-    sessionStorage.setItem('anything', '1');
+    localStorage.setItem('medappFullDemo.coach', '{}');
+    sessionStorage.setItem('medapp.halfView', '/calendar');
+    sessionStorage.setItem('medappFullDemo.user', 'admin');
+    // The light demo's, and another Pages site's on the same origin (GitHub Pages shares it between an account's sites).
+    localStorage.setItem('medappLightDemo.coach', '{}');
+    localStorage.setItem('another-site.theme', 'dark');
+    sessionStorage.setItem('another-site.draft', 'kept');
+
     await refreshFullDemo('/login');
+
     expect(backend.forgetSavedDatabase).toHaveBeenCalled();
     expect(localStorage.getItem('medapp.pins')).toBeNull();
-    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.getItem('medappFullDemo.coach')).toBeNull();
+    expect(sessionStorage.getItem('medapp.halfView')).toBeNull();
+    expect(rememberedUser()).toBeNull();
+    expect([...held]).toEqual(['another-site-v1']);
+    expect(localStorage.getItem('medappLightDemo.coach')).toBe('{}');
+    expect(localStorage.getItem('another-site.theme')).toBe('dark');
+    expect(sessionStorage.getItem('another-site.draft')).toBe('kept');
     expect(fetch).toHaveBeenCalledWith('/login', {cache: 'reload'});
     expect(assign).toHaveBeenCalledWith('/login');
     vi.unstubAllGlobals();
+    localStorage.clear();
   });
 });
