@@ -1,10 +1,12 @@
 import {AppShellMobileContext, type AppShellMobileContextValue} from '@astryxdesign/core/AppShell';
 import {Button} from '@astryxdesign/core/Button';
 import {Link} from '@astryxdesign/core/Link';
+import {createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider} from '@tanstack/react-router';
 import {DataTable} from '../tables/DataTable';
 import {screen, waitFor} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {HalfViewsContext, type HalfViews} from '../pages/halfView';
+import {PageHeader} from '../pages/PageHeader';
 import {renderWithApp} from '../../test/render';
 import {HALF_VIEW_HREF, halfViewHref, HalfViewClicks, halfViewSide} from './HalfViewClicks';
 
@@ -38,8 +40,32 @@ async function clickWith(key: string, user: ReturnType<typeof renderLinks>['user
 }
 const shiftClick = (user: ReturnType<typeof renderLinks>['user'], element: HTMLElement) => clickWith('Shift', user, element);
 
+/**
+ * The half view's page, as `AppLayout` shows it: in the right half, in a router of its own (`HalfPane`'s), showing `ui`
+ * at any path, starting at `path`.
+ */
+function rightHalf(ui: ReactNode, path: string) {
+  const root = createRootRoute({component: Outlet});
+  const page = () => <>{ui}</>;
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({getParentRoute: () => root, path: '/', component: page}),
+      createRoute({getParentRoute: () => root, path: '$', component: page}),
+    ]),
+    history: createMemoryHistory({initialEntries: [path]}),
+  });
+  return {
+    router,
+    element: (
+      <section aria-label="Right half">
+        <RouterProvider router={router} />
+      </section>
+    ),
+  };
+}
+
 describe('HalfViewClicks', () => {
-  it('opens a button link in the half view, and leaves the main view where it was', async () => {
+  it('opens a button link Shift-clicked in the main view in the half view, and leaves the main view where it was', async () => {
     const {user, halfViews, router} = renderLinks(<Button label="Add Patient" href="/patients/add" />, {path: '/patients'});
 
     await shiftClick(user, await screen.findByRole('link', {name: 'Add Patient'}));
@@ -147,6 +173,104 @@ describe('HalfViewClicks', () => {
 
     await waitFor(() => expect(router.state.location.search).toEqual({page: 2}));
     expect(halfViews.open).not.toHaveBeenCalled();
+  });
+
+  it('leaves a plain click in the half view to its own half, leaving the main view where it was', async () => {
+    const right = rightHalf(<Link href="/tasks">My Worklist</Link>, '/admin/audit');
+    const {user, halfViews, router} = renderLinks(right.element, {openPath: '/admin/audit', path: '/patients'});
+
+    await user.click(await screen.findByRole('link', {name: 'My Worklist'}));
+
+    await waitFor(() => expect(right.router.state.location.pathname).toBe('/tasks'));
+    expect(router.state.location.pathname).toBe('/patients');
+    expect(halfViews.open).not.toHaveBeenCalled();
+    expect(halfViews.openOnLeft).not.toHaveBeenCalled();
+  });
+
+  it('opens a link Shift-clicked in the half view on the other half, the left, keeping the half view as it is', async () => {
+    const right = rightHalf(<Link href="/tasks?view=mine">My Worklist</Link>, '/admin/audit');
+    const {user, halfViews, router} = renderLinks(right.element, {openPath: '/admin/audit', path: '/patients'});
+
+    await shiftClick(user, await screen.findByRole('link', {name: 'My Worklist'}));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/tasks'));
+    expect(router.state.location.search).toEqual({view: 'mine'});
+    expect(right.router.state.location.pathname).toBe('/admin/audit');
+    expect(halfViews.open).not.toHaveBeenCalled();
+    expect(halfViews.openOnLeft).not.toHaveBeenCalled();
+  });
+
+  it('opens a link to the left’s own page Shift-clicked in the half view on the left, not in the half view as well', async () => {
+    const right = rightHalf(<Link href="/patients?page=2">Next page</Link>, '/admin/audit');
+    const {user, halfViews, router} = renderLinks(right.element, {openPath: '/admin/audit', path: '/patients'});
+
+    await shiftClick(user, await screen.findByRole('link', {name: 'Next page'}));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({page: 2}));
+    expect(router.state.location.pathname).toBe('/patients');
+    expect(right.router.state.location.pathname).toBe('/admin/audit');
+    expect(halfViews.open).not.toHaveBeenCalled();
+  });
+
+  it('opens a link Ctrl-clicked in the half view on the left, the left’s page moving to the right', async () => {
+    const right = rightHalf(<Link href="/tasks">My Worklist</Link>, '/admin/audit');
+    const {user, halfViews, router} = renderLinks(right.element, {openPath: '/admin/audit', path: '/patients'});
+
+    await clickWith('Control', user, await screen.findByRole('link', {name: 'My Worklist'}));
+
+    expect(halfViews.openOnLeft).toHaveBeenCalledWith('/tasks');
+    expect(halfViews.open).not.toHaveBeenCalled();
+    expect(right.router.state.location.pathname).toBe('/admin/audit');
+    expect(router.state.location.pathname).toBe('/patients');
+  });
+
+  it.each(['Shift', 'Control', 'Meta'])('keeps Back %s-clicked in the main view on the page it’s clicked on', async (key) => {
+    const {user, halfViews, router} = renderLinks(<PageHeader title="Add patient" backHref="/patients" />, {openPath: '/admin/audit', path: '/patients/add'});
+
+    await clickWith(key, user, await screen.findByRole('link', {name: 'Back'}));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'));
+    expect(halfViews.open).not.toHaveBeenCalled();
+    expect(halfViews.openOnLeft).not.toHaveBeenCalled();
+  });
+
+  it.each(['Shift', 'Control'])('keeps Back %s-clicked in the half view in its own half', async (key) => {
+    const right = rightHalf(<PageHeader title="Add patient" backHref="/patients" />, '/patients/add');
+    const {user, halfViews, router} = renderLinks(right.element, {openPath: '/patients/add', path: '/calendar'});
+
+    await clickWith(key, user, await screen.findByRole('link', {name: 'Back'}));
+
+    await waitFor(() => expect(right.router.state.location.pathname).toBe('/patients'));
+    expect(router.state.location.pathname).toBe('/calendar');
+    expect(halfViews.open).not.toHaveBeenCalled();
+    expect(halfViews.openOnLeft).not.toHaveBeenCalled();
+  });
+
+  it('keeps Back in its own half with Shift+Enter too, and with a plain click', async () => {
+    const right = rightHalf(<PageHeader title="Add patient" backHref="/patients" />, '/patients/add');
+    const {user, halfViews, router} = renderLinks(right.element, {openPath: '/patients/add', path: '/calendar'});
+
+    (await screen.findByRole('link', {name: 'Back'})).focus();
+    await user.keyboard('{Shift>}{Enter}{/Shift}');
+    await waitFor(() => expect(right.router.state.location.pathname).toBe('/patients'));
+    expect(router.state.location.pathname).toBe('/calendar');
+    expect(halfViews.open).not.toHaveBeenCalled();
+
+    await right.router.navigate({href: '/patients/add'});
+    await user.click(await screen.findByRole('link', {name: 'Back'}));
+    await waitFor(() => expect(right.router.state.location.pathname).toBe('/patients'));
+    expect(router.state.location.pathname).toBe('/calendar');
+  });
+
+  it('runs a Back with no address (onBack) on a Shift-click, opening nothing', async () => {
+    const onBack = vi.fn();
+    const {user, halfViews} = renderLinks(<PageHeader title="Edit patient" onBack={onBack} />);
+
+    await shiftClick(user, await screen.findByRole('button', {name: 'Back'}));
+
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(halfViews.open).not.toHaveBeenCalled();
+    expect(halfViews.openOnLeft).not.toHaveBeenCalled();
   });
 
   it('leaves everything to the browser on a phone, where there is no half view', async () => {

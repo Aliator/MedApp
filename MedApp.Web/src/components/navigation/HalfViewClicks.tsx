@@ -55,8 +55,9 @@ const pathOf = (href: string) => href.split(/[?#]/)[0];
 
 /**
  * Shift-click and Ctrl-click (⌘-click on a Mac) on any in-app link or nav item open its page in a half view:
- * - **Shift-click:** on the right, beside the current page, or in place of the half view's page when one is open
- *   (`halfViews.open`).
+ * - **Shift-click:** on the other half: from the main page or the left half, on the right, beside the current page, or
+ *   in place of the half view's page when one is open (`halfViews.open`); from the right half, on the left. A plain
+ *   click in a half stays in that half.
  * - **Ctrl-click:** on the left, the page that was there moving to the right (beside it, or in place of the half view's
  *   page): `halfViews.openOnLeft`.
  * - **The keyboard:** Shift+Enter and Ctrl+Enter on a focused link do the same.
@@ -106,13 +107,14 @@ export function HalfViewClicks() {
         views.open(href);
         return;
       }
+      if (side === 'right' && inRight) {
+        // Shift in the half view: the other half, the left (a link to the left's own page too, not the half view's).
+        void router.navigate({href});
+        return;
+      }
       if (pathOf(href) === pathOf(withoutBase(router.state.location.pathname, basepath))) {
         // Already on the left: what a plain click does (the link's own handlers, or the browser's).
         element?.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, button: 0}));
-        return;
-      }
-      if (side === 'right' && inRight) {
-        void router.navigate({href});
         return;
       }
       if (side === 'right') views.open(href);

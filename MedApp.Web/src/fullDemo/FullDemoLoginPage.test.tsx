@@ -1,9 +1,10 @@
 import {screen, waitFor, within} from '@testing-library/react';
-import {FULL_DEMO_VERSION, fullDemoReady, resetFullDemoForTests} from '../test/fullDemo';
+import {fakeBackend, FULL_DEMO_VERSION, fullDemoReady, resetFullDemoForTests} from '../test/fullDemo';
 import {isDisabled, json, mockFetch, renderWithApp, staffUser} from '../test/render';
 import {lightDemoUrl} from '../demo/otherDemo';
 import {FullDemoLoginPage} from './FullDemoLoginPage';
 import {startAgain} from './FullDemoProgress';
+import {fullDemoNavigation} from './session';
 import {setStartupStateForTests} from './startup';
 
 const MB = 1024 * 1024;
@@ -70,6 +71,50 @@ describe('FullDemoLoginPage', () => {
     await user.click(screen.getByRole('button', {name: 'Try Again'}));
     expect(reload).toHaveBeenCalled();
     expect(isDisabled(screen.getByRole('button', {name: 'Reset the Demo'}))).toBe(false);
+  });
+
+  it('offers Refresh App once MedApp has started or failed, not while it downloads or starts', async () => {
+    for (const phase of ['downloading', 'starting'] as const) {
+      setStartupStateForTests({phase, progress: null, version: FULL_DEMO_VERSION, size: null});
+      const {unmount} = renderWithApp(<FullDemoLoginPage />, {path: '/login'});
+      expect(isDisabled(await screen.findByRole('button', {name: 'Refresh App'})), phase).toBe(true);
+      unmount();
+    }
+
+    setStartupStateForTests({phase: 'failed', progress: null, version: null, size: null, error: 'offline'});
+    const {unmount} = renderWithApp(<FullDemoLoginPage />, {path: '/login'});
+    expect(isDisabled(await screen.findByRole('button', {name: 'Refresh App'}))).toBe(false);
+    unmount();
+
+    fullDemoReady();
+    renderWithApp(<FullDemoLoginPage />, {path: '/login'});
+    expect(isDisabled(await screen.findByRole('button', {name: 'Refresh App'}))).toBe(false);
+    expect(screen.getByText(/Refresh App also clears your settings and this browser's stored copies of the app/)).toBeInTheDocument();
+  });
+
+  it('refreshes with Refresh App: forgets the database and what the demo keeps here, then loads the login page afresh, once', async () => {
+    fullDemoReady();
+    const backend = fakeBackend();
+    const assign = vi.spyOn(fullDemoNavigation, 'assign').mockImplementation(() => {});
+    const fetch = vi.fn().mockResolvedValue(new Response(''));
+    vi.stubGlobal('fetch', fetch);
+    localStorage.setItem('medapp.pins', '{}');
+    sessionStorage.setItem('medappFullDemo.user', 'n.thornbury');
+    const {user} = renderWithApp(<FullDemoLoginPage />, {path: '/login'});
+
+    const refresh = await screen.findByRole('button', {name: 'Refresh App'});
+    await user.click(refresh);
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/login'));
+    expect(backend.forgetSavedDatabase).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith('/login', {cache: 'reload'});
+    expect(localStorage.getItem('medapp.pins')).toBeNull();
+    expect(sessionStorage.getItem('medappFullDemo.user')).toBeNull();
+    // Busy while the page reloads: a second click does nothing more.
+    expect(isDisabled(screen.getByRole('button', {name: 'Refresh App'}))).toBe(true);
+    await user.click(screen.getByRole('button', {name: 'Refresh App'}));
+    expect(backend.forgetSavedDatabase).toHaveBeenCalledOnce();
+    expect(assign).toHaveBeenCalledOnce();
   });
 
   it('links back to the light demo, a folder up, with a full load, even while it starts', async () => {
